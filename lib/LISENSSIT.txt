@@ -1,0 +1,2 @@
+mqtt.min.js: MQTT.js 5.18.1, MIT, https://github.com/mqttjs/MQTT.js
+qrcode.js: qrcode-generator 2.0.4, MIT, Kazuhiko Arase, https://github.com/kazuhikoarase/qrcode-generator
