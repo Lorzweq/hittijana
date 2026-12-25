@@ -376,7 +376,206 @@ const INT=`1956|Elvis Presley|Hound Dog
 2025|Alex Warren|Ordinary
 2025|HUNTR/X|Golden`;
 const parse=(s,g)=>s.split('\n').map(l=>{const[y,a,t]=l.split('|');return{y:+y,a,t,g}});
-const BUILTIN=[...parse(FI,'fi'),...parse(INT,'int')];
+const STYLES={rock:[`1964|The Kinks|You Really Got Me
+1967|Jimi Hendrix|Purple Haze
+1970|Deep Purple|Black Night
+1971|The Who|Baba O'Riley
+1972|Alice Cooper|School's Out
+1973|Aerosmith|Dream On
+1973|Lynyrd Skynyrd|Free Bird
+1975|KISS|Rock and Roll All Nite
+1975|Led Zeppelin|Kashmir
+1976|Blue Öyster Cult|(Don't Fear) The Reaper
+1976|Thin Lizzy|The Boys Are Back in Town
+1977|Sex Pistols|God Save the Queen
+1978|Dire Straits|Sultans of Swing
+1979|The Clash|London Calling
+1980|Motörhead|Ace of Spades
+1980|Ozzy Osbourne|Crazy Train
+1981|Joan Jett|I Love Rock 'N Roll
+1982|Iron Maiden|Run to the Hills
+1982|The Clash|Should I Stay or Should I Go
+1983|ZZ Top|Sharp Dressed Man
+1983|U2|Sunday Bloody Sunday
+1983|Dio|Holy Diver
+1984|Twisted Sister|We're Not Gonna Take It
+1984|Scorpions|Rock You Like a Hurricane
+1986|Metallica|Master of Puppets
+1987|Guns N' Roses|Welcome to the Jungle
+1987|U2|With or Without You
+1987|Def Leppard|Pour Some Sugar on Me
+1990|AC/DC|Thunderstruck
+1991|Pearl Jam|Alive
+1991|Red Hot Chili Peppers|Under the Bridge
+1991|Guns N' Roses|November Rain
+1991|Nirvana|Come as You Are
+1992|Rage Against the Machine|Killing in the Name
+1994|Soundgarden|Black Hole Sun
+1994|Weezer|Buddy Holly
+1994|The Offspring|Self Esteem
+1997|Foo Fighters|Everlong
+1997|Rammstein|Du hast
+1999|blink-182|All the Small Things
+1999|Limp Bizkit|Break Stuff
+2000|Papa Roach|Last Resort
+2000|3 Doors Down|Kryptonite
+2001|The Strokes|Last Nite
+2001|Sum 41|Fat Lip
+2003|Linkin Park|Numb
+2003|Muse|Hysteria
+2004|Franz Ferdinand|Take Me Out
+2005|Arctic Monkeys|I Bet You Look Good on the Dancefloor
+2006|The Fratellis|Chelsea Dagger
+2006|Muse|Supermassive Black Hole
+2011|The Black Keys|Lonely Boy
+2013|Arctic Monkeys|Do I Wanna Know?
+2015|Twenty One Pilots|Stressed Out`,`1974|Hurriganes|Roadrunner
+1984|Hanoi Rocks|Up Around the Bend
+1989|Michael Monroe|Dead, Jail or Rock 'n' Roll
+2000|Stratovarius|Hunting High and Low
+2002|Lordi|Would You Love a Monsterman?
+2003|The Rasmus|First Day of My Life
+2004|Nightwish|Wish I Had an Angel
+2004|The 69 Eyes|Lost Boys
+2005|HIM|Wings of a Butterfly
+2005|Children of Bodom|Are You Dead Yet?
+2005|Teräsbetoni|Taivas lyö tulta
+2009|Amorphis|Silver Bride`],hiphop:[`1979|The Sugarhill Gang|Rapper's Delight
+1982|Grandmaster Flash|The Message
+1986|Run-DMC|Walk This Way
+1986|Run-DMC|It's Tricky
+1986|Beastie Boys|(You Gotta) Fight for Your Right (To Party!)
+1988|N.W.A|Straight Outta Compton
+1989|Public Enemy|Fight the Power
+1991|DJ Jazzy Jeff & The Fresh Prince|Summertime
+1992|Dr. Dre|Nuthin' But a G Thang
+1992|House of Pain|Jump Around
+1992|Sir Mix-A-Lot|Baby Got Back
+1993|Cypress Hill|Insane in the Brain
+1993|Wu-Tang Clan|C.R.E.A.M.
+1993|Snoop Dogg|Gin and Juice
+1994|Warren G|Regulate
+1994|Nas|N.Y. State of Mind
+1994|The Notorious B.I.G.|Juicy
+1995|2Pac|California Love
+1995|Mobb Deep|Shook Ones, Pt. II
+1997|The Notorious B.I.G.|Hypnotize
+1997|Will Smith|Gettin' Jiggy Wit It
+1998|JAY-Z|Hard Knock Life (Ghetto Anthem)
+1999|Dr. Dre|Still D.R.E.
+1999|Eminem|My Name Is
+2000|Eminem|The Real Slim Shady
+2000|Outkast|Ms. Jackson
+2001|Missy Elliott|Get Ur Freak On
+2002|Nelly|Hot in Herre
+2003|50 Cent|In Da Club
+2004|Snoop Dogg|Drop It Like It's Hot
+2005|Kanye West|Gold Digger
+2008|Lil Wayne|Lollipop
+2009|JAY-Z|Empire State of Mind
+2010|Wiz Khalifa|Black and Yellow
+2011|Drake|Headlines
+2012|Kendrick Lamar|Swimming Pools (Drank)
+2014|Fetty Wap|Trap Queen
+2015|Drake|Hotline Bling
+2017|Kendrick Lamar|HUMBLE.
+2017|Post Malone|rockstar
+2018|Travis Scott|SICKO MODE
+2018|Drake|God's Plan
+2018|Childish Gambino|This Is America
+2020|Cardi B|WAP
+2024|Kendrick Lamar|Not Like Us`,`2003|Pikku G|Me ollaan nuoriso
+2003|Pikku G|Romeo ja Julia
+2009|Cheek|Liekeissä
+2012|Cheek|Sokka irti`],electro:[`1974|Kraftwerk|Autobahn
+1977|Donna Summer|I Feel Love
+1983|New Order|Blue Monday
+1987|M/A/R/R/S|Pump Up the Volume
+1989|Technotronic|Pump Up the Jam
+1989|Black Box|Ride on Time
+1990|Deee-Lite|Groove Is in the Heart
+1991|2 Unlimited|Get Ready for This
+1993|Culture Beat|Mr. Vain
+1993|Corona|The Rhythm of the Night
+1995|Robert Miles|Children
+1995|Faithless|Insomnia
+1996|The Prodigy|Breathe
+1997|Daft Punk|Around the World
+1997|The Chemical Brothers|Block Rockin' Beats
+1998|Fatboy Slim|The Rockafeller Skank
+1998|Stardust|Music Sounds Better with You
+1998|ATB|9 PM (Till I Come)
+1999|Moby|Porcelain
+1999|Alice Deejay|Better Off Alone
+1999|Zombie Nation|Kernkraft 400
+2000|Daft Punk|One More Time
+2000|Modjo|Lady (Hear Me Tonight)
+2001|Daft Punk|Harder, Better, Faster, Stronger
+2001|iiO|Rapture
+2002|Benny Benassi|Satisfaction
+2004|Eric Prydz|Call on Me
+2005|Bob Sinclar|Love Generation
+2007|Justice|D.A.N.C.E.
+2008|deadmau5|Ghosts 'n' Stuff
+2009|David Guetta|Sexy Bitch
+2010|Skrillex|Scary Monsters and Nice Sprites
+2011|David Guetta|Titanium
+2011|M83|Midnight City
+2012|Swedish House Mafia|Don't You Worry Child
+2012|Zedd|Clarity
+2013|Martin Garrix|Animals
+2014|Calvin Harris|Summer
+2015|Jack Ü|Where Are Ü Now
+2015|Alan Walker|Faded
+2016|DJ Snake|Let Me Love You
+2018|FISHER|Losing It
+2019|Meduza|Piece of Your Heart
+2022|David Guetta|I'm Good (Blue)`,`1998|JS16|Stomp to My Beat
+2000|Darude|Feel the Beat`],dnb:[`1994|M-Beat|Incredible
+1994|Shy FX|Original Nuttah
+1994|Goldie|Inner City Life
+1995|Alex Reece|Pulp Fiction
+1997|Roni Size|Brown Paper Bag
+1998|Bad Company|The Nine
+2002|DJ Marky|LK
+2002|High Contrast|Return of Forever
+2005|Pendulum|Tarantula
+2005|Pendulum|Slam
+2005|Pendulum|Hold Your Colour
+2007|High Contrast|If We Ever
+2008|Pendulum|Propane Nightmares
+2009|Chase & Status|End Credits
+2009|Sub Focus|Rock It
+2010|Pendulum|Watercolour
+2010|Pendulum|Witchcraft
+2010|Netsky|Iron Heart
+2011|Chase & Status|Time
+2011|Camo & Krooked|All Fall Down
+2012|DJ Fresh|Hot Right Now
+2012|Netsky|Come Alive
+2012|Rudimental|Feel the Love
+2012|Rudimental|Not Giving In
+2012|Sub Focus|Tidal Wave
+2012|Matrix & Futurebound|All I Know
+2013|Rudimental|Waiting All Night
+2013|Wilkinson|Afterglow
+2014|Sigma|Nobody to Love
+2014|Sigma|Changing
+2014|Netsky|Rio
+2019|Sub Focus|Solar System
+2020|Pendulum|Nothing for Free
+2021|Luude|Down Under
+2022|venbee|messy in heaven
+2023|Chase & Status|Baddadan
+2023|Becky Hill|Disconnect
+2023|Kenya Grace|Strangers
+2024|Chase & Status|Backbone`,``]};
+const BY={rock:"Hurriganes|Eppu Normaali|Dingo|HIM|The Rasmus|Nightwish|Uniklubi|Lordi|Sunrise Avenue|Poets of the Fall|Don Huonot|Zen Café|Blind Channel|Neljä Ruusua|The Rolling Stones|The Doors|Steppenwolf|Creedence Clearwater Revival|Black Sabbath|Led Zeppelin|Deep Purple|Queen|Lynyrd Skynyrd|Eagles|Boston|Toto|AC/DC|Pink Floyd|Journey|Foreigner|Survivor|The Police|Van Halen|Europe|Bon Jovi|Guns N' Roses|Scorpions|Nirvana|R.E.M.|Metallica|Radiohead|The Cranberries|Green Day|Oasis|The Offspring|Red Hot Chili Peppers|Linkin Park|System of a Down|Nickelback|The White Stripes|Evanescence|The Killers|My Chemical Romance|Kings of Leon|Måneskin|The Animals|Chuck Berry",
+ hiphop:"Raptori|Cheek|JVG|Pyhimys|Eminem|MC Hammer|Vanilla Ice|Coolio|Fugees|Outkast|Macklemore & Ryan Lewis",
+ electro:"Darude|Bomfunk MC's|Snap!|2 Unlimited|Haddaway|The Prodigy|Eiffel 65|Vengaboys|Avicii|Daft Punk|Basshunter|The Chainsmokers|Major Lazer|Scatman John"};
+const styleOf={};for(const k in BY)for(const a of BY[k].split('|'))styleOf[a]=k;
+const BUILTIN=[...parse(FI,'fi'),...parse(INT,'int')].map(c=>({...c,s:styleOf[c.a]}));
+for(const k in STYLES)STYLES[k].forEach((l,i)=>{if(l)BUILTIN.push(...parse(l,i?'fi':'int').map(c=>({...c,s:k})))});
 
 /* ---------- Apurit ---------- */
 const app=document.getElementById('app');
@@ -471,8 +670,15 @@ const nk=c=>norm(c.a1||c.a)+'|'+(norm(clean(c.t))||c.t.toLowerCase());
 const DEC={1950:'50s hits',1960:'60s hits',1970:'70s hits',1980:'80s hits',1990:'90s hits',2000:'2000s hits',2010:'2010s hits',2020:'2020s hits'};
 const FIQ=['suomi hitit','suomipop','suomirock','suomi iskelmä'];
 const JUNK=/karaoke|tribute|cover|remix|\blive\b|medley|instrumental|made famous|originally|sped up|slowed|megamix|\bmix\b/i;
-const inRange=c=>(cfg.group==='all'||c.g===cfg.group)&&(!c.y||(c.y>=cfg.from&&c.y<=cfg.to))&&(!c.d||(c.d+9>=cfg.from&&c.d<=cfg.to));
-let finding=false;
+const styleOk=c=>cfg.style==='all'?c.s!=='dnb':c.s===cfg.style;
+const inRange=c=>styleOk(c)&&(cfg.group==='all'||c.g===cfg.group)&&(!c.y||(c.y>=cfg.from&&c.y<=cfg.to))&&(!c.d||(c.d+9>=cfg.from&&c.d<=cfg.to));
+/* Tyylien haut: [hakusana, vuosikymmen tai 0] */
+const SQ={rock:[['60s rock',1960],['70s rock',1970],['80s rock',1980],['90s rock',1990],['2000s rock',2000],['2010s rock',2010]],
+ hiphop:[['80s hip hop',1980],['90s hip hop',1990],['2000s hip hop',2000],['2010s hip hop',2010],['hip hop classics',0]],
+ electro:[['80s electronic',1980],['90s eurodance',1990],['90s dance',1990],['2000s dance',2000],['2010s edm',2010],['house classics',0],['trance classics',0]],
+ dnb:[['drum and bass',0],['dnb classics',0],['liquid drum and bass',0],['drum & bass hits',0],['jungle dnb',0]]};
+const SFI={rock:['suomirock','suomi rock','suomimetalli'],hiphop:['suomirap','suomiräp','suomi hiphop'],electro:['suomi konemusiikki','suomi dance'],dnb:[]};
+let findId=0;
 async function lists(q,n){
  const d=await jsonp('https://api.deezer.com/search/playlist?output=jsonp&limit=25&q='+encodeURIComponent(q));
  const ps=shuffle((d.data||[]).filter(p=>p.nb_tracks>=25&&p.nb_tracks<=900)).slice(0,n),out=[];
@@ -484,17 +690,21 @@ function common(ls,x){const m=new Map();
   const c={a:t.artist.name,t:clean(t.title),y:null,check:true,id:+t.id,...x},k=nk(c);if(here.has(k))continue;here.add(k);const e=m.get(k);if(e){e.n++;e.r=Math.max(e.r,t.rank||0)}else m.set(k,{c,n:1,r:t.rank||0})}}
  return[...m.values()].filter(e=>e.n>1).sort((a,b)=>b.n-a.n||b.r-a.r).map(e=>e.c)}
 async function findNew(){
- if(finding)return;finding=true;
- try{const jobs=[];
-  if(cfg.group!=='fi')shuffle(Object.keys(DEC).map(Number).filter(d=>d+9>=cfg.from&&d<=cfg.to)).slice(0,4).forEach(d=>jobs.push(async()=>common(await lists(DEC[d],6),{g:'int',d}).slice(0,70)));
-  if(cfg.group!=='int')jobs.push(async()=>{const l=[];for(const q of FIQ)l.push(...await lists(q,3));return common(l,{g:'fi'}).slice(0,200)});
+ const my=++findId,st=cfg.style;
+ {const jobs=[],dOk=d=>!d||(d+9>=cfg.from&&d<=cfg.to);
+  if(cfg.group!=='fi'){
+   if(st==='all')shuffle(Object.keys(DEC).map(Number).filter(dOk)).slice(0,4).forEach(d=>jobs.push(async()=>common(await lists(DEC[d],6),{g:'int',d}).slice(0,70)));
+   else if(st==='dnb')jobs.push(async()=>{const l=[];for(const[q]of SQ.dnb)l.push(...await lists(q,3));return common(l,{g:'int',s:st}).slice(0,250)});
+   else shuffle(SQ[st].filter(x=>dOk(x[1]))).slice(0,4).forEach(([q,d])=>jobs.push(async()=>common(await lists(q,6),{g:'int',s:st,...(d?{d}:{})}).slice(0,70)))}
+  if(cfg.group!=='int'){const qs=st==='all'?FIQ:SFI[st];if(qs.length)jobs.push(async()=>{const l=[];for(const q of qs)l.push(...await lists(q,st==='all'?3:4));return common(l,{g:'fi',...(st==='all'?{}:{s:st})}).slice(0,200)})}
   for(const j of jobs){let got=[];try{got=await j()}catch{}
-   if(!got.length)continue;
+   if(my!==findId)return;if(!got.length)continue;
+   if(st!=='all'){const k=new Set(got.map(nk));store.set('new',store.get('new',[]).map(c=>!c.s&&k.has(nk(c))?{...c,s:st}:c))}
    const have=new Set([...BUILTIN,...store.get('new',[])].map(nk)),fresh=got.filter(c=>!have.has(nk(c)));
    store.set('new',[...store.get('new',[]),...fresh].slice(-1500));
    if(S?.more&&S.deck){const inS=new Set(S.all.map(nk)),add=fresh.filter(c=>inRange(c)&&!inS.has(nk(c))).map(c=>({...c}));S.all.push(...add);
     for(const c of add)S.deck.splice(S.deck.length-1-Math.floor(Math.random()*Math.max(1,S.deck.length-(S.low||0)-1)),0,c);save()}
-  }}finally{finding=false}
+  }}
 }
 /* Viimeksi soitetut menevät pakan pohjalle, vanhin ensin takaisin peliin. */
 function played(c){const k=nk(c);store.set('played',[...store.get('played',[]).filter(x=>x!==k),k].slice(-3000))}
@@ -542,7 +752,7 @@ async function toggle(){
 function stop(){if(cfg.play==='preview')audio.pause();else if(playing){api('/me/player/pause',{method:'PUT'}).catch(()=>{})}setPlaying(false)}
 
 /* ---------- Pelitila ---------- */
-const cfg={mode:'game',src:'builtin',play:'preview',group:'all',from:1950,to:2026,more:'yes',teams:['Joukkue 1','Joukkue 2'],target:10,name:'',own:'',pl:'',dev:'',...store.get('cfg',{})};
+const cfg={mode:'game',src:'builtin',play:'preview',group:'all',style:'all',from:1950,to:2026,more:'yes',teams:['Joukkue 1','Joukkue 2'],target:10,name:'',own:'',pl:'',dev:'',...store.get('cfg',{})};
 const saveCfg=()=>store.set('cfg',cfg);
 let S=store.get('game',null),busy='';
 const save=()=>S?store.set('game',S):store.del('game');
@@ -558,7 +768,8 @@ async function start(L){
  busy='Sekoitetaan pakkaa…';show();
  let all;
  try{
-  if(cfg.src==='builtin')all=[...BUILTIN,...(cfg.more==='yes'?store.get('new',[]).filter(c=>!c.bad):[])].filter(inRange).map(c=>({...c}));
+  if(cfg.src==='builtin'){const get=()=>[...BUILTIN,...(cfg.more==='yes'?store.get('new',[]).filter(c=>!c.bad):[])].filter(inRange).map(c=>({...c}));all=get();
+   if(cfg.more==='yes'&&all.length<(LT?LT.length:cfg.teams.length)+12){busy='Etsitään biisejä netistä…';show();await findNew();all=get()}}
   else if(cfg.src==='own')all=cfg.own.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const p=l.split(/\s+[-–]\s+|;|\t/).map(x=>x.trim());let y=null;
     if(p.length>2&&/^\d{4}$/.test(p.at(-1)))y=+p.pop();return p.length>1?{a:p[0],t:p.slice(1).join(' - '),y,check:!y}:null}).filter(Boolean);
   else{const id=(cfg.pl.match(/playlist[/:]([A-Za-z0-9]+)/)||cfg.pl.match(/^([A-Za-z0-9]{22})$/)||[])[1];
@@ -566,7 +777,7 @@ async function start(L){
  }catch(e){return err(e.status===403||e.status===404?'Spotify ei anna lukea tätä listaa. Kopioi biisit omalle listallesi ja käytä sitä.':e.message)}
  all=[...new Map(all.map(c=>[key(c),c])).values()];
  const need=L?LT.length+5:cfg.mode==='game'?cfg.teams.length+5:1;
- if(all.length<need)return err(`Biisejä löytyi vain ${all.length}. Tarvitaan vähintään ${need}.`);
+ if(all.length<need)return err(`Biisejä löytyi vain ${all.length}. Tarvitaan vähintään ${need}. Kokeile väljempää rajausta.`);
  ready.clear();const od=order(all,need);
  S={mode:cfg.mode,...(L?{multi:true,code:L.code,players:L.players,nt:L.nt,miss:0}:{}),play:cfg.play,target:cfg.target,all,...od,more:cfg.src==='builtin'&&cfg.more==='yes',turn:0,phase:'place',n:0,
   teams:LT||(cfg.mode==='game'?cfg.teams.map((n,i)=>({name:n.trim()||'Joukkue '+(i+1),tokens:2,cards:[]})):[])};
@@ -606,7 +817,7 @@ function next(){
 
 /* ---------- Näkymät ---------- */
 const opt=(v,l,c)=>`<option value="${esc(v)}"${String(v)===String(c)?' selected':''}>${esc(l)}</option>`;
-const seg=(k,o)=>`<div class="row" role="group">${o.map(([v,l])=>`<button data-set="${k}" data-v="${v}" class="${cfg[k]===v?'on':''}" aria-pressed="${cfg[k]===v}">${l}</button>`).join('')}</div>`;
+const seg=(k,o,st='')=>`<div class="row" role="group">${o.map(([v,l])=>`<button style="${st}" data-set="${k}" data-v="${v}" class="${cfg[k]===v?'on':''}" aria-pressed="${cfg[k]===v}">${l}</button>`).join('')}</div>`;
 const years=[1950,1960,1970,1980,1990,2000,2010,2020];
 let page='home';
 const go=p=>{page=p;home();scrollTo(0,0)};
@@ -629,8 +840,9 @@ function home(){
  ${game?`<section><h2>Joukkueet</h2>${cfg.teams.map((t,i)=>`<div class="team"><input data-team="${i}" value="${esc(t)}" maxlength="20" aria-label="Joukkueen ${i+1} nimi">${cfg.teams.length>1?`<button data-rm="${i}" aria-label="Poista joukkue ${i+1}">✕</button>`:''}</div>`).join('')}${cfg.teams.length<8?'<button data-do="addteam">Lisää joukkue</button>':''}</section>`:''}
  <section><h2>Mitä biisejä?</h2>${seg('src',[['builtin','Arvonta'],['spotify','Spotify-lista'],['own','Oma lista']])}
  ${cfg.src==='builtin'?`<label>Musiikki</label>${seg('group',[['all','Kaikki'],['fi','Suomi'],['int','Ulkomaat']])}
+  <label>Tyyli</label>${seg('style',[['all','Kaikki'],['rock','Rock'],['hiphop','Hiphop'],['electro','Elektroninen'],['dnb','DnB']],'flex:1 1 30%')}
   <label>Vuosikymmenet</label><div class="row"><select id="from" aria-label="Alkaen">${years.map(y=>opt(y,y+'-luvulta',cfg.from)).join('')}</select><select id="to" aria-label="Päättyen">${years.map(y=>opt(y===2020?2026:y+9,y+'-luvulle',cfg.to)).join('')}</select></div>
-  <label>Etsitäänkö netistä myös uusia biisejä?</label>${seg('more',[['yes','Kyllä'],['no','Ei']])}<p class="small" style="margin-top:8px">${cfg.more==='yes'?'Pakka kasvaa itsestään tunnetuilla hiteillä pelin aikana.':'Vain valmis, noin 285 biisin pakka.'}</p>`:''}
+  <label>Etsitäänkö netistä myös uusia biisejä?</label>${seg('more',[['yes','Kyllä'],['no','Ei']])}<p class="small" style="margin-top:8px">${cfg.more==='yes'?'Pakka kasvaa itsestään tunnetuilla hiteillä pelin aikana.':'Vain pelin oma valmis pakka.'}</p>`:''}
  ${cfg.src==='own'?`<label for="own">Yksi biisi riville: Artisti - Biisi - Vuosi</label><textarea id="own" placeholder="Dingo - Autiotalo - 1984">${esc(cfg.own)}</textarea><p class="small">Vuoden voi jättää pois, silloin se haetaan MusicBrainzista.</p>`:''}
  ${cfg.src==='spotify'&&tok?`${playlists?`<label for="plsel">Omat listat</label><select id="plsel"><option value="">Valitse…</option>${playlists.map(p=>opt('spotify:playlist:'+p.id,p.name,cfg.pl)).join('')}</select>`:'<p style="margin-top:10px"><button data-do="pls">Hae omat listani</button></p>'}
   <label for="pl">Tai liitä listan linkki</label><input id="pl" value="${esc(cfg.pl)}" placeholder="https://open.spotify.com/playlist/…">`:''}</section>
