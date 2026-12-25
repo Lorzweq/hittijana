@@ -601,73 +601,11 @@ const jsonp=url=>new Promise((ok,no)=>{const n='hjcb'+(++jn),s=document.createEl
  s.src=url+'&callback='+n;document.head.append(s)});
 const decade=y=>['#7a3b12','#a33a00','#00695c','#b3123f','#5b2a9d','#1f3fd6','#006b8f','#a0156f','#2a6b1d'][Math.min(8,Math.max(0,Math.floor(y/10)-195))];
 
-/* ---------- Spotify (PKCE, ei palvelinta) ---------- */
 const REDIR=location.origin+location.pathname;
-const canSpotify=!!(window.crypto&&crypto.subtle)&&location.protocol.startsWith('http');
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-let tok=store.get('tok',null),devices=[],playlists=null;
-async function login(){
- const id=store.get('cid','');if(!/^[0-9a-f]{32}$/i.test(id))return toast('Client ID on 32 merkkiä pitkä. Tarkista se.');
- const v=b64(crypto.getRandomValues(new Uint8Array(48))),st=b64(crypto.getRandomValues(new Uint8Array(12)));
- store.set('pkce',{v,st});
- const c=b64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)));
- location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({client_id:id,response_type:'code',redirect_uri:REDIR,code_challenge_method:'S256',code_challenge:c,state:st,
-  scope:'playlist-read-private playlist-read-collaborative user-read-playback-state user-modify-playback-state'});
-}
-async function token(body){
- const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:store.get('cid',''),...body})});
- const d=await r.json();if(!r.ok)throw Error(d.error_description||'Kirjautuminen epäonnistui');
- tok={a:d.access_token,r:d.refresh_token||tok?.r,e:Date.now()+(d.expires_in-60)*1000};store.set('tok',tok);
-}
-async function api(path,opt={},retry=true){
- if(!tok)throw Error('Kirjaudu ensin Spotifyyn');
- if(Date.now()>tok.e)try{await token({grant_type:'refresh_token',refresh_token:tok.r})}catch(e){tok=null;store.del('tok');throw Error('Spotify-kirjautuminen vanheni, kirjaudu uudelleen')}
- const r=await fetch('https://api.spotify.com/v1'+path,{...opt,headers:{Authorization:'Bearer '+tok.a,...(opt.body?{'Content-Type':'application/json'}:{})}});
- if(r.status===401&&retry){tok.e=0;return api(path,opt,false)}
- if(r.status===429)throw Error('Spotify pyytää odottamaan hetken');
- const x=await r.text();let d=null;try{d=x?JSON.parse(x):null}catch{}
- if(!r.ok){const e=Error(d?.error?.message||'Spotify-virhe '+r.status);e.status=r.status;throw e}
- return d;
-}
-async function getPlaylist(id){
- const out=[];let off=0,total=1,seg='items';
- while(off<total&&off<1000){
-  let d;try{d=await api(`/playlists/${id}/${seg}?limit=50&offset=${off}`)}
-  catch(e){if(seg==='items'&&!off&&(e.status===404||e.status===403)){seg='tracks';continue}throw e}
-  total=d.total;off+=50;
-  for(const i of d.items||[]){const t=i.item||i.track;
-   if(t&&t.type!=='episode'&&t.uri&&!t.is_local&&t.artists?.length)out.push({a:t.artists.map(x=>x.name).join(', '),a1:t.artists[0].name,t:clean(t.name),y:parseInt(t.album?.release_date)||null,uri:t.uri,check:true})}
- }
- return out;
-}
-async function loadDevices(){devices=(await api('/me/player/devices')).devices.filter(d=>d.id&&!d.is_restricted);
- if(!devices.some(d=>d.id===cfg.dev))cfg.dev=(devices.find(d=>d.is_active)||devices[0])?.id||'';saveCfg()}
+/* Vanhan Spotify-kirjautumisen tiedot pois selaimesta */
+for(const k of['tok','cid','pkce'])store.del(k);
 
-/* ---------- Biisin valmistelu: ääni ja vuosi ---------- */
-async function preview(c){
- const q=c.a1||c.a,pick=(l,A,T,P)=>{const ok=l.filter(x=>x[P]&&sameArtist(x[A]?.name||x[A],q)&&same(x[T],c.t));
-  return(ok.find(x=>!/live|remix|karaoke|cover|sped|slowed/i.test(x[T]))||ok[0])?.[P]};
- try{const d=await jsonp('https://itunes.apple.com/search?media=music&entity=song&country=fi&limit=15&term='+encodeURIComponent(q+' '+c.t));
-  const u=pick(d.results||[],'artistName','trackName','previewUrl');if(u)return u}catch{}
- try{const d=await jsonp('https://api.deezer.com/search?output=jsonp&limit=15&q='+encodeURIComponent(q+' '+c.t));
-  return pick(d.data||[],'artist','title','preview')||null}catch{}
- return null;
-}
-async function fixYear(c){
- if(!c.check)return;
- try{const q=`recording:"${c.t.replace(/["\\]/g,'')}" AND artist:"${(c.a1||c.a).replace(/["\\]/g,'')}"`;
-  const get=()=>wait(fetch('https://musicbrainz.org/ws/2/recording?fmt=json&limit=50&query='+encodeURIComponent(q)),6000);
-  let r=await get().catch(()=>null);if(!r?.ok){await new Promise(k=>setTimeout(k,1500));r=await get()}if(!r.ok)return;
-  const d=await r.json();
-  const ys=(d.recordings||[]).filter(x=>x.score>=80&&same(x.title,c.t)&&sameArtist(x['artist-credit']?.[0]?.name||'',c.a1||c.a)).map(x=>parseInt(x['first-release-date'])).filter(y=>y>1900);
-  if(ys.length){const m=Math.min(...ys);if(!c.y||m<c.y)c.y=m}
-  if(c.id){
-   if(c.y&&!c.d)try{const y=parseInt((await jsonp(`https://api.deezer.com/track/${+c.id}?output=jsonp`)).release_date);if(y>1900&&y<c.y)c.y=y}catch{}
-   if(!c.y||(c.d&&(c.y<c.d||c.y>c.d+9))){c.y=null;c.bad=true}
-  }
-  c.check=false;if(c.id)learned(c);
- }catch{}
-}
 /* ---------- Uudet biisit: Deezerin julkiset hittilistat, mukaan vain usealla listalla olevat ---------- */
 const nk=c=>norm(c.a1||c.a)+'|'+(norm(clean(c.t))||c.t.toLowerCase());
 const DEC={1950:'50s hits',1960:'60s hits',1970:'70s hits',1980:'80s hits',1990:'90s hits',2000:'2000s hits',2010:'2010s hits',2020:'2020s hits'};
@@ -719,43 +657,34 @@ function learned(c){const l=store.get('new',[]),o=l.find(x=>nk(x)===nk(c));if(o)
 const ready=new Map(),key=c=>c.a+'|'+c.t;
 function prep(c){const k=key(c);if(!ready.has(k))ready.set(k,(async()=>{
   const yr=fixYear(c);let src=null;
-  if(cfg.play==='spotify'){src=c.uri;
-   if(!src){const d=await api('/search?type=track&limit=10&q='+encodeURIComponent(`${c.a1||c.a} ${c.t}`));
-    src=(d.tracks?.items||[]).find(x=>x&&same(x.name,c.t)&&x.artists.some(y=>sameArtist(y.name,c.a1||c.a)))?.uri}
-  }else src=await preview(c);
+  src=await preview(c);
   await yr;return src&&c.y&&(!c.id||inRange(c))?src:null;
  })().catch(e=>{ready.delete(k);throw e}));return ready.get(k)}
 
 /* ---------- Toisto ---------- */
 const audio=new Audio();audio.preload='auto';let playing=false,starting=false;
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
-const unlock=()=>{if(cfg.play==='preview'&&!audio.src){audio.src=SILENT;audio.play().catch(()=>{})}};
-audio.onended=audio.onpause=()=>{if(cfg.play==='preview')setPlaying(false)};
+const unlock=()=>{if(!audio.src){audio.src=SILENT;audio.play().catch(()=>{})}};
+audio.onended=audio.onpause=()=>setPlaying(false);
 audio.onplay=()=>{if(audio.src!==SILENT)setPlaying(true)};
 function setPlaying(p){const ch=playing!==p;playing=p;if(S?.multi){if(ch)render();return}const d=document.getElementById('disc');if(d){d.classList.toggle('spin',p);d.innerHTML=icon();d.setAttribute('aria-label',p?'Tauko':'Soita')}}
 const icon=()=>playing?'<svg viewBox="0 0 24 24"><path d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg>':'<svg viewBox="0 0 24 24"><path d="M6 3l15 9-15 9z"/></svg>';
-let curSrc=null,started=false,wl;
+let curSrc=null,wl;
 async function toggle(){
  if(!curSrc||starting)return;starting=true;
  try{navigator.wakeLock?.request('screen').then(w=>wl=w).catch(()=>{})
- if(cfg.play==='preview'){
   if(playing)audio.pause();else{if(audio.src!==curSrc)audio.src=curSrc;
    if('mediaSession'in navigator&&window.MediaMetadata)navigator.mediaSession.metadata=new MediaMetadata({title:'Mikä biisi?',artist:'Hittijana'});
    try{await audio.play()}catch(e){if(e.name==='AbortError')throw e;
     ready.delete(key(S.cur));const u=await prep(S.cur);if(!u)throw e;curSrc=u;audio.src=u;await audio.play()}}
- }else{
-  const q=cfg.dev?'?device_id='+encodeURIComponent(cfg.dev):'';
-  if(playing){await api('/me/player/pause'+q,{method:'PUT'});setPlaying(false)}
-  else{await api('/me/player/play'+q,{method:'PUT',body:started?undefined:JSON.stringify({uris:[curSrc]})});started=true;setPlaying(true)}
- }}catch(e){
-  if(cfg.play==='spotify')toast(e.status===404?'Spotify-laite ei vastaa. Avaa Spotify, soita sekunti jotain ja valitse laite uudelleen.':e.message);
-  else if(e.name!=='AbortError')toast('Näyte ei soinut. Kokeile uudelleen tai vaihda biisi.')}
+ }catch(e){
+  if(e.name!=='AbortError')toast('Näyte ei soinut. Kokeile uudelleen tai vaihda biisi.')}
  starting=false;
 }
-function stop(){if(cfg.play==='preview')audio.pause();else if(playing){api('/me/player/pause',{method:'PUT'}).catch(()=>{})}setPlaying(false)}
+function stop(){audio.pause();setPlaying(false)}
 
 /* ---------- Pelitila ---------- */
-const cfg={mode:'game',src:'builtin',play:'preview',group:'all',style:'all',from:1950,to:2026,more:'yes',teams:['Joukkue 1','Joukkue 2'],target:10,name:'',own:'',pl:'',dev:'',...store.get('cfg',{})};
+const cfg={mode:'game',src:'builtin',group:'all',style:'all',from:1950,to:2026,more:'yes',teams:['Joukkue 1','Joukkue 2'],target:10,name:'',own:'',...store.get('cfg',{})};if(cfg.src!=='own')cfg.src='builtin';for(const k of['play','pl','dev'])delete cfg[k];
 const saveCfg=()=>store.set('cfg',cfg);
 let S=store.get('game',null),busy='';
 const save=()=>S?store.set('game',S):store.del('game');
@@ -775,14 +704,12 @@ async function start(L){
    if(cfg.more==='yes'&&all.length<(LT?LT.length:cfg.teams.length)+12){busy='Etsitään biisejä netistä…';show();await findNew();all=get()}}
   else if(cfg.src==='own')all=cfg.own.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const p=l.split(/\s+[-–]\s+|;|\t/).map(x=>x.trim());let y=null;
     if(p.length>2&&/^\d{4}$/.test(p.at(-1)))y=+p.pop();return p.length>1?{a:p[0],t:p.slice(1).join(' - '),y,check:!y}:null}).filter(Boolean);
-  else{const id=(cfg.pl.match(/playlist[/:]([A-Za-z0-9]+)/)||cfg.pl.match(/^([A-Za-z0-9]{22})$/)||[])[1];
-   if(!id)return err('Valitse soittolista tai liitä sen linkki.');all=await getPlaylist(id)}
- }catch(e){return err(e.status===403||e.status===404?'Spotify ei anna lukea tätä listaa. Kopioi biisit omalle listallesi ja käytä sitä.':e.message)}
+ }catch(e){return err(e.message)}
  all=[...new Map(all.map(c=>[key(c),c])).values()];
  const need=L?LT.length+5:cfg.mode==='game'?cfg.teams.length+5:1;
  if(all.length<need)return err(`Biisejä löytyi vain ${all.length}. Tarvitaan vähintään ${need}. Kokeile väljempää rajausta.`);
  ready.clear();const od=order(all,need);
- S={mode:cfg.mode,gid:Math.random().toString(36).slice(2,8),...(L?{multi:true,code:L.code,players:Object.fromEntries(Object.entries(L.players).map(([k,p])=>[k,{...p,pts:0}])),nt:L.nt,miss:0}:{}),play:cfg.play,target:cfg.target,all,...od,more:cfg.src==='builtin'&&cfg.more==='yes',turn:0,phase:'place',n:0,
+ S={mode:cfg.mode,gid:Math.random().toString(36).slice(2,8),...(L?{multi:true,code:L.code,players:Object.fromEntries(Object.entries(L.players).map(([k,p])=>[k,{...p,pts:0}])),nt:L.nt,miss:0}:{}),target:cfg.target,all,...od,more:cfg.src==='builtin'&&cfg.more==='yes',turn:0,phase:'place',n:0,
   teams:LT||(cfg.mode==='game'?cfg.teams.map((n,i)=>({name:n.trim()||'Joukkue '+(i+1),tokens:2,cards:[]})):[])};
  if(L){S.mode='game';S.phase='load'}
  for(const t of S.teams){let c,k=0;do{c=nextCard();if(c)await fixYear(c)}while(c&&!c.y&&++k<20);if(!c?.y){S=L;return err('Biiseille ei löytynyt vuosia. Lisää vuodet listaan.')}insert(t,c);played(c)}
@@ -791,13 +718,13 @@ async function start(L){
 }
 let drawId=0;
 async function draw(){
- const me=++drawId;stop();curSrc=null;started=false;
+ const me=++drawId;stop();curSrc=null;
  Object.assign(S,{phase:'place',cur:null,slot:null,steal:null,bonus:false,bought:false,guess:{},ov:{},bon:{},pick:null,votes:{},yes:{},skip:{},buy:{},pass:{},due:null});render();
  for(let i=0;i<12;i++){
   const c=nextCard();if(!c)break;
-  let src;try{src=await prep(c)}catch(e){if(me!==drawId)return;if(cfg.play==='spotify'){S.deck.push(c);S.err=e.message;render();return}}
+  let src;try{src=await prep(c)}catch(e){if(me!==drawId)return;}
   if(me!==drawId||!S)return;
-  if(src){S.cur=c;S.err='';S.n++;curSrc=src;played(c);if(cfg.play==='preview'){audio.src=src}save();render();setTimeout(()=>ahead(me),1200);return}
+  if(src){S.cur=c;S.err='';S.n++;curSrc=src;played(c);audio.src=src;save();render();setTimeout(()=>ahead(me),1200);return}
  }
  S.err='Soitettavia biisejä ei löytynyt. Tarkista nettiyhteys.';render();
 }
@@ -853,24 +780,18 @@ function home(){
   <button class="pick" data-do="joinpage">Liity peliin<small>Kaveri loi jo huoneen</small></button>
   <button class="pick" style="font-size:18px;margin-top:22px" data-mode="game">Yksi puhelin<small>Kierrätetään samaa puhelinta</small></button>
   <button class="pick" style="font-size:18px" data-mode="cards">Vain lisäkortit<small>Oman lautapelin jatkoksi</small></button>`;return}
- const sp=cfg.src==='spotify'||cfg.play==='spotify',game=cfg.mode==='game',multi=cfg.mode==='multi';
+ const game=cfg.mode==='game',multi=cfg.mode==='multi';
  app.innerHTML=`${back}<h1 style="font-size:36px">${multi?'Luo peli':game?'Yksi puhelin':'Lisäkortit'}</h1>
  ${multi?`<section>${nameField()}</section>`:''}
  ${game?`<section><h2>Joukkueet</h2>${cfg.teams.map((t,i)=>`<div class="team"><input data-team="${i}" value="${esc(t)}" maxlength="20" aria-label="Joukkueen ${i+1} nimi">${cfg.teams.length>1?`<button data-rm="${i}" aria-label="Poista joukkue ${i+1}">✕</button>`:''}</div>`).join('')}${cfg.teams.length<8?'<button data-do="addteam">Lisää joukkue</button>':''}</section>`:''}
- <section><h2>Mitä biisejä?</h2>${seg('src',[['builtin','Arvonta'],['spotify','Spotify-lista'],['own','Oma lista']])}
+ <section><h2>Mitä biisejä?</h2>${seg('src',[['builtin','Arvonta'],['own','Oma lista']])}
  ${cfg.src==='builtin'?`<label>Musiikki</label>${seg('group',[['all','Kaikki'],['fi','Suomi'],['int','Ulkomaat']])}
   <label>Tyyli</label>${seg('style',[['all','Kaikki'],['rock','Rock'],['hiphop','Hiphop'],['electro','Elektroninen'],['dnb','DnB']],'flex:1 1 30%')}
   <label>Vuosikymmenet</label><div class="row"><select id="from" aria-label="Alkaen">${years.map(y=>opt(y,y+'-luvulta',cfg.from)).join('')}</select><select id="to" aria-label="Päättyen">${years.map(y=>opt(y===2020?2026:y+9,y+'-luvulle',cfg.to)).join('')}</select></div>
   <label>Etsitäänkö netistä myös uusia biisejä?</label>${seg('more',[['yes','Kyllä'],['no','Ei']])}<p class="small" style="margin-top:8px">${cfg.more==='yes'?'Pakka kasvaa itsestään tunnetuilla hiteillä pelin aikana.':'Vain pelin oma valmis pakka.'}</p>`:''}
- ${cfg.src==='own'?`<label for="own">Yksi biisi riville: Artisti - Biisi - Vuosi</label><textarea id="own" placeholder="Dingo - Autiotalo - 1984">${esc(cfg.own)}</textarea><p class="small">Vuoden voi jättää pois, silloin se haetaan MusicBrainzista.</p>`:''}
- ${cfg.src==='spotify'&&tok?`${playlists?`<label for="plsel">Omat listat</label><select id="plsel"><option value="">Valitse…</option>${playlists.map(p=>opt('spotify:playlist:'+p.id,p.name,cfg.pl)).join('')}</select>`:'<p style="margin-top:10px"><button data-do="pls">Hae omat listani</button></p>'}
-  <label for="pl">Tai liitä listan linkki</label><input id="pl" value="${esc(cfg.pl)}" placeholder="https://open.spotify.com/playlist/…">`:''}</section>
- <section><h2>Miten musiikki soi?</h2>${seg('play',[['preview','30 s näyte'],['spotify','Spotify, koko biisi']])}
- <p class="small" style="margin-top:8px">${cfg.play==='preview'?'Soi tästä puhelimesta. Ei vaadi tiliä.':'Vaatii Premiumin. Soita kaiuttimesta tai toisesta laitteesta: soittavan laitteen Spotify näyttää biisin nimen.'}</p>
- ${cfg.play==='spotify'&&tok?`<div class="row"><select id="dev" aria-label="Soittolaite">${devices.length?devices.map(d=>opt(d.id,d.name,cfg.dev)).join(''):'<option value="">Ei laitteita</option>'}</select><button data-do="devs">Päivitä laitteet</button></div><p class="small" style="margin-top:8px">Jos laite puuttuu, avaa sillä Spotify ja soita hetki jotain.</p>`:''}</section>
- ${sp?`<section><h2>Spotify-yhteys</h2>${!canSpotify?'<p>Kirjautuminen toimii vasta https-osoitteessa.</p>':tok?'<p>Yhdistetty.</p><button data-do="logout">Kirjaudu ulos</button>':`<ol class="small"><li>Avaa <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Spotifyn kehittäjäsivu</a> ja luo sovellus (Web API).</li><li>Lisää Redirect URI: <code>${esc(REDIR)}</code></li><li>Kopioi Client ID tähän. Client secretiä ei tarvita.</li></ol><input id="cid" value="${esc(store.get('cid',''))}" placeholder="Client ID" aria-label="Client ID" autocomplete="off"><button class="main" style="margin-top:8px" data-do="login">Kirjaudu Spotifyyn</button>`}</section>`:''}
+ ${cfg.src==='own'?`<label for="own">Yksi biisi riville: Artisti - Biisi - Vuosi</label><textarea id="own" placeholder="Dingo - Autiotalo - 1984">${esc(cfg.own)}</textarea><p class="small">Vuoden voi jättää pois, silloin se haetaan MusicBrainzista.</p>`:''}</section>
  ${cfg.mode!=='cards'?`<section><h2>Pelin pituus</h2><select id="target" aria-label="Montako korttia peli kestää">${[5,7,10,15].map(n=>opt(n,n+' korttiin asti',cfg.target)).join('')}</select></section>`:''}
- <button class="main" style="margin-top:16px" data-do="${multi?'open':'start'}"${busy||(sp&&!tok)?' disabled':''}>${busy||(sp&&!tok?'Yhdistä ensin Spotify':multi?'Avaa huone':'Aloita peli')}</button>
+ <button class="main" style="margin-top:16px" data-do="${multi?'open':'start'}"${busy?' disabled':''}>${busy||(multi?'Avaa huone':'Aloita peli')}</button><p class="small" style="text-align:center;margin-top:8px">Biiseistä soi 30 sekunnin näyte tästä puhelimesta.</p>
  ${game?`<section><details><summary>Säännöt</summary><ol><li>Jokainen joukkue saa yhden aloituskortin ja 2 merkkiä.</li><li>Kuunnelkaa biisi ja raahatkaa kortti oikeaan väliin omalla aikajanalla. Paikkaa voi myös napauttaa.</li><li>Muut voivat haastaa yhdellä merkillä ja ehdottaa toista paikkaa. Jos te olitte väärässä ja haastaja oikeassa, kortti menee haastajalle.</li><li>Pisteet: oikea paikka 1, artisti 2, biisi 2 ja tarkka vuosi 3. Sanokaa arvaukset ääneen ennen paljastusta.</li><li>Kun tiedätte sekä artistin että biisin, saatte myös merkin. Merkkejä voi olla enintään 5.</li><li>Peli päättyy, kun joku saa kortit täyteen. Eniten pisteitä kerännyt voittaa.</li><li>Yhdellä merkillä voi vaihtaa biisin, kolmella ostaa kortin suoraan.</li></ol></details></section>`:''}`;
 }
 const cardHtml=c=>`<div class="card" style="background:${decade(c.y)}"><b>${c.y}</b><span>${esc(c.t)}<br>${esc(c.a)}</span></div>`;
@@ -1005,7 +926,7 @@ function act(p,m){
   case'next':if(host&&S.phase==='reveal')next();return;
   case'retry':if(host)acts.retry();return;
   case'swap':if(host&&S.phase==='place')draw();return;
-  case'again':if(!host)return;stop();S={multi:true,phase:'lobby',code:S.code,players:S.players,nt:S.nt,play:cfg.play,teams:[]};if(S.nt)for(const x in S.players)S.players[x].t%=S.nt;break;
+  case'again':if(!host)return;stop();S={multi:true,phase:'lobby',code:S.code,players:S.players,nt:S.nt,teams:[]};if(S.nt)for(const x in S.players)S.players[x].t%=S.nt;break;
   default:return}
  render();
 }
@@ -1033,7 +954,7 @@ async function openRoom(){
  for(let i=0;i<BROKERS.length&&!ok;i++){code=ABC[i+BROKERS.length*Math.floor(Math.random()*7)]+sfx();try{await Net.open(code,true,m=>act(m.p,m));ok=true}catch{}}
  busy='';if(!ok){home();return toast('Huoneen avaaminen ei onnistunut. Tarkista netti tai kokeile toista verkkoa.')}
  if(!window.qrcode)await lib('lib/qrcode.js').catch(()=>{});
- S={multi:true,phase:'lobby',code,nt:1,play:cfg.play,teams:[],players:{[pid]:{n:cfg.name.trim(),t:0,seen:Date.now()}}};
+ S={multi:true,phase:'lobby',code,nt:1,teams:[],players:{[pid]:{n:cfg.name.trim(),t:0,seen:Date.now()}}};
  M='host';lastHtml='';history.replaceState(null,'','#'+code);render();scrollTo(0,0);
 }
 async function joinRoom(){
@@ -1125,24 +1046,21 @@ function mhtml(V){
 const acts={
  share(){navigator.share({title:'Hittijana',text:'Tule pelaamaan! Koodi '+S.code,url:REDIR+'#'+S.code}).catch(()=>{})},
  start,front(){busy='';go('home')},joinpage(){go('join')},open:openRoom,join:joinRoom,leave:leaveRoom,
- async resume(){cfg.play=S.play;if(S.multi){unlock();if(!await hostUp(S.code))return;if(S.phase==='load')return draw()}else cfg.mode=S.mode;if(S.phase==='place'||S.phase==='steal'){if(S.cur){const c=S.cur;unlock();prep(c).then(s=>{if(s){curSrc=s;started=false;if(cfg.play==='preview')audio.src=s;render()}else draw()}).catch(e=>{toast(e.message);draw()});render()}else draw()}else{if(S.cur)prep(S.cur).then(s=>curSrc=s).catch(()=>{});render()}},
+ async resume(){if(S.multi){unlock();if(!await hostUp(S.code))return;if(S.phase==='load')return draw()}else cfg.mode=S.mode;if(S.phase==='place'||S.phase==='steal'){if(S.cur){const c=S.cur;unlock();prep(c).then(s=>{if(s){curSrc=s;audio.src=s;render()}else draw()}).catch(e=>{toast(e.message);draw()});render()}else draw()}else{if(S.cur)prep(S.cur).then(s=>curSrc=s).catch(()=>{});render()}},
  home(){stop();save();go('home')},end(){S=null;save();go('home')},
  play:toggle,reveal(){if(S.mode==='game'&&S.phase==='steal')S.teams[S.steal.team].tokens--;reveal()},next,retry(){S.err='';draw()},
  swap(){draw()},skip(){S.teams[S.turn].tokens--;draw()},buy(){S.teams[S.turn].tokens-=3;S.bought=true;reveal()},
 unsteal(){S.phase='place';S.steal=null;render()},
  yr(){document.getElementById('yrbox').hidden=false;document.getElementById('yr').focus()},
  yrok(){const y=+document.getElementById('yr').value;if(y<1900||y>2100)return toast('Tarkista vuosi.');S.cur.y=y;const o=S.all.find(c=>key(c)===key(S.cur));if(o)Object.assign(o,{y,check:false});save();render()},
- addteam(){cfg.teams.push('Joukkue '+(cfg.teams.length+1));saveCfg();home()},
- login,logout(){tok=null;playlists=null;store.del('tok');home()},
- async pls(){try{const o=[];let d,off=0;do{d=await api('/me/playlists?limit=50&offset='+off);o.push(...d.items.filter(Boolean));off+=50}while(d.next&&off<300);playlists=o;if(page==='setup'&&!M)home()}catch(e){toast(e.message)}},
- async devs(){try{await loadDevices();home();toast(devices.length?'Laitteet päivitetty.':'Laitteita ei löytynyt. Avaa Spotify ja soita hetki jotain.')}catch(e){toast(e.message)}}
+ addteam(){cfg.teams.push('Joukkue '+(cfg.teams.length+1));saveCfg();home()}
 };
 app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||Date.now()-noClick<40)return;const d=b.dataset;
  if(d.do)return acts[d.do]();
  if(d.m)return send(JSON.parse(d.m));
  if(d.mode){cfg.mode=d.mode;saveCfg();return go('setup')}
  if(d.bon){S.bon={...S.bon,[d.bon]:!S.bon?.[d.bon]};save();return render()}
- if(d.set){cfg[d.set]=d.v;saveCfg();home();if(d.v==='spotify'&&tok){if(d.set==='play')acts.devs();else if(!playlists)acts.pls()}return}
+ if(d.set){cfg[d.set]=d.v;saveCfg();home();return}
  if(d.rm){cfg.teams.splice(+d.rm,1);saveCfg();return home()}
  if(d.slot){if(M)return send({a:'vote',slot:+d.slot});if(S.phase==='steal')S.steal.slot=+d.slot;else S.slot=+d.slot;save();return render()}
  if(d.steal){S.phase='steal';S.steal={team:+d.steal,slot:null};render();scrollTo(0,0)}
@@ -1166,23 +1084,15 @@ addEventListener('pointerup',drop);addEventListener('pointercancel',drop);
 app.addEventListener('input',e=>{const t=e.target;
  if(t.dataset.g){G[t.dataset.g]=t.value;store.set('guess',G);clearTimeout(gt);gt=setTimeout(sendG,350);return}
  if(t.dataset.team)cfg.teams[+t.dataset.team]=t.value;
- else if(t.id==='cid')return store.set('cid',t.value.trim());
  else if(t.id==='room'){joinCode=t.value.toUpperCase().trim();return}
- else if(t.id==='plsel'){cfg.pl=t.value;document.getElementById('pl').value=t.value}
- else if(['own','pl','dev','name'].includes(t.id))cfg[t.id]=t.value;
+ else if(['own','name'].includes(t.id))cfg[t.id]=t.value;
  else if(['from','to','target'].includes(t.id))cfg[t.id]=+t.value;else return;saveCfg()});
 
-/* ---------- Käynnistys ja paluu Spotifysta ---------- */
+/* ---------- Käynnistys ---------- */
 (async()=>{if(cfg.mode==='game'&&!store.get('cfg',null))cfg.mode='multi';
  const hc=location.hash.slice(1).toUpperCase();
  if(/^[A-Z2-9]{5}$/.test(hc)&&S?.code!==hc){joinCode=hc;page='join'}
- if(/[?&](code|error)=/.test(location.search))page='setup';
- home();if(page==='join'&&cfg.name&&store.get('room','')===joinCode)joinRoom();const q=new URLSearchParams(location.search);
- if(q.has('code')||q.has('error')){history.replaceState(null,'',location.pathname);const p=store.get('pkce',null);store.del('pkce');
-  if(q.has('error'))toast('Spotify-kirjautuminen peruttiin.');
-  else if(p&&p.st===q.get('state'))try{await token({grant_type:'authorization_code',code:q.get('code'),redirect_uri:REDIR,code_verifier:p.v});toast('Spotify yhdistetty.');home()}catch(e){toast(e.message)}
-  else toast('Kirjautuminen ei onnistunut. Yritä uudelleen.')}
- if(tok){if(cfg.play==='spotify')await loadDevices().then(()=>M||page==='setup'&&home()).catch(e=>toast(e.message));if(cfg.src==='spotify'&&!M)acts.pls()}
+ home();if(page==='join'&&cfg.name&&store.get('room','')===joinCode)joinRoom();
 })();
 }
 </script>
