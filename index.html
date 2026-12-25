@@ -75,6 +75,9 @@ label{display:block;font-weight:500;margin:10px 0 4px}
 .cd{height:10px;border-radius:5px;background:#ddd;overflow:hidden;margin-top:12px}
 .cd i{display:block;height:100%;background:var(--pink);transform-origin:left;animation:cd linear both}@keyframes cd{to{transform:scaleX(0)}}
 .host{border:2px dashed #14141466;border-radius:18px;padding:12px;margin-top:20px}.host p{font-size:14px;font-weight:700;margin:0 0 8px}.host button{background:#fff}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.g input{min-height:48px}.g .y{grid-column:1/-1}
+.pts{list-style:none;padding:0;margin:0}.pts li{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 0;border-top:1px solid #ddd}.pts li:first-child{border:0}
+.pts b{flex:1 1 100%}.tag{border-radius:10px;padding:6px 10px;font-size:14px;font-weight:700;background:#ececec;color:#555;min-height:0;overflow-wrap:anywhere}.tag.ok{background:#0b6e3a;color:#fff}
 #toast{position:fixed;left:16px;right:16px;bottom:16px;max-width:528px;margin:auto;background:var(--ink);color:#fff;border-radius:12px;padding:12px 16px;z-index:9}
 code{background:#eee;padding:2px 6px;border-radius:6px;overflow-wrap:anywhere}
 summary{font-weight:700;min-height:44px;display:flex;align-items:center;cursor:pointer}
@@ -779,7 +782,7 @@ async function start(L){
  const need=L?LT.length+5:cfg.mode==='game'?cfg.teams.length+5:1;
  if(all.length<need)return err(`Biisejä löytyi vain ${all.length}. Tarvitaan vähintään ${need}. Kokeile väljempää rajausta.`);
  ready.clear();const od=order(all,need);
- S={mode:cfg.mode,...(L?{multi:true,code:L.code,players:L.players,nt:L.nt,miss:0}:{}),play:cfg.play,target:cfg.target,all,...od,more:cfg.src==='builtin'&&cfg.more==='yes',turn:0,phase:'place',n:0,
+ S={mode:cfg.mode,gid:Math.random().toString(36).slice(2,8),...(L?{multi:true,code:L.code,players:Object.fromEntries(Object.entries(L.players).map(([k,p])=>[k,{...p,pts:0}])),nt:L.nt,miss:0}:{}),play:cfg.play,target:cfg.target,all,...od,more:cfg.src==='builtin'&&cfg.more==='yes',turn:0,phase:'place',n:0,
   teams:LT||(cfg.mode==='game'?cfg.teams.map((n,i)=>({name:n.trim()||'Joukkue '+(i+1),tokens:2,cards:[]})):[])};
  if(L){S.mode='game';S.phase='load'}
  for(const t of S.teams){let c,k=0;do{c=nextCard();if(c)await fixYear(c)}while(c&&!c.y&&++k<20);if(!c?.y){S=L;return err('Biiseille ei löytynyt vuosia. Lisää vuodet listaan.')}insert(t,c);played(c)}
@@ -789,7 +792,7 @@ async function start(L){
 let drawId=0;
 async function draw(){
  const me=++drawId;stop();curSrc=null;started=false;
- Object.assign(S,{phase:'place',cur:null,slot:null,steal:null,bonus:false,bought:false,votes:{},yes:{},skip:{},buy:{},pass:{},due:null});render();
+ Object.assign(S,{phase:'place',cur:null,slot:null,steal:null,bonus:false,bought:false,guess:{},ov:{},bon:{},pick:null,votes:{},yes:{},skip:{},buy:{},pass:{},due:null});render();
  for(let i=0;i<12;i++){
   const c=nextCard();if(!c)break;
   let src;try{src=await prep(c)}catch(e){if(me!==drawId)return;if(cfg.play==='spotify'){S.deck.push(c);S.err=e.message;render();return}}
@@ -801,16 +804,32 @@ async function draw(){
 /* Valmistele seuraava toimiva biisi jo edellisen soidessa, ohita ne joille ei löydy ääntä tai vuotta. */
 async function ahead(me){for(let i=0;i<10&&me===drawId&&S?.deck?.length;i++){const c=S.deck.at(-1);let ok;try{ok=await prep(c)}catch{return}
   if(ok||me!==drawId)return;const j=S.deck.indexOf(c);if(j>=0)S.deck.splice(j,1);await new Promise(k=>setTimeout(k,1100))}}
+/* ---------- Arvaukset ja pisteet ---------- */
+const PT={place:1,a:2,t:2,y:3},GL={a:'artisti',t:'biisi',y:'vuosi'};
+const flat=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/&|\band\b|\bja\b/g,' ').replace(/\$/g,'s').replace(/[^\p{L}\p{N}]+/gu,' ').trim().replace(/^the /,'').replace(/ /g,'');
+function lev(a,b){let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const q=[i];for(let j=1;j<=b.length;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]!==b[j-1]));p=q}return p[b.length]}
+const near=(g,x)=>!!g&&!!x&&lev(g,x)<=(x.length<4?0:x.length<8?1:x.length<14?2:3);
+function hit(k,g,c){
+ if(k==='y')return+g===c.y;const f=flat(g);if(!f)return false;
+ if(k==='t'){const t=clean(c.t);return[t,t.replace(/[([].*?[)\]]/g,' '),...(t.match(/[([](.*?)[)\]]/g)||[]).filter(x=>x.length>9)].some(x=>near(f,flat(x)))}
+ const parts=c.a.split(/,|&|\bfeat\.?|\bft\.?|\band\b/i),last=c.a.trim().split(/\s+/);
+ return[c.a,c.a1,...parts].some(x=>near(f,flat(x)))||(last.length===2&&flat(last[1]).length>4&&f===flat(last[1]))}
+function res(p){const g=S.guess?.[p]||{},o=S.ov?.[p]||{},x={};for(const k of['a','t','y'])x[k]=g[k]?o[k]??hit(k,g[k],S.cur):false;return x}
+const sum=x=>(x.a?PT.a:0)+(x.t?PT.t:0)+(x.y?PT.y:0);
+function teamRes(i){const x={a:false,t:false,y:false};if(!S.multi)return i===S.turn?S.bon||x:x;for(const p in S.players)if(S.players[p].t===i){const q=res(p);for(const k in x)x[k]||=q[k]}return x}
+const lead=()=>S.teams.map((t,i)=>i).sort((a,b)=>(S.teams[b].pts||0)-(S.teams[a].pts||0)||S.teams[b].cards.length-S.teams[a].cards.length)[0];
 const isRight=()=>S.bought||fits(S.teams[S.turn].cards,S.slot,S.cur.y);
 const stealRight=()=>S.steal&&!isRight()&&fits(S.teams[S.turn].cards,S.steal.slot,S.cur.y);
 function reveal(){S.phase='reveal';save();render();scrollTo(0,0)}
 function next(){
- if(S.multi){const v=Object.values(S.yes);S.bonus=!S.bought&&v.filter(x=>x).length>v.length/2;S.due=null}
+ S.due=null;
+ if(S.mode==='game'){S.teams.forEach((t,i)=>{const x=teamRes(i);t.pts=(t.pts||0)+sum(x);if(x.a&&x.t)t.tokens=Math.min(5,t.tokens+1)});
+  if(S.multi)for(const p in S.players)S.players[p].pts=(S.players[p].pts||0)+sum(res(p))}
  if(S.mode==='game'){const t=S.teams[S.turn];let w=null;
   if(isRight())w=t;else if(stealRight())w=S.teams[S.steal.team];
-  if(w)insert(w,S.cur);else if(S.multi&&S.teams.length===1&&++S.miss>=3){stop();S.phase='lose';save();return render()}
-  if(S.bonus)t.tokens=Math.min(5,t.tokens+1);
-  if(w&&w.cards.length>=S.target){stop();S.phase='win';S.winner=S.teams.indexOf(w);save();return render()}
+  if(w){insert(w,S.cur);w.pts=(w.pts||0)+PT.place}else if(S.multi&&S.teams.length===1&&++S.miss>=3){stop();S.phase='lose';save();return render()}
+  
+  if(w&&w.cards.length>=S.target){stop();S.phase='win';S.winner=lead();save();return render()}
   S.turn=(S.turn+1)%S.teams.length}
  scrollTo(0,0);draw();
 }
@@ -850,9 +869,9 @@ function home(){
  <p class="small" style="margin-top:8px">${cfg.play==='preview'?'Soi tästä puhelimesta. Ei vaadi tiliä.':'Vaatii Premiumin. Soita kaiuttimesta tai toisesta laitteesta: soittavan laitteen Spotify näyttää biisin nimen.'}</p>
  ${cfg.play==='spotify'&&tok?`<div class="row"><select id="dev" aria-label="Soittolaite">${devices.length?devices.map(d=>opt(d.id,d.name,cfg.dev)).join(''):'<option value="">Ei laitteita</option>'}</select><button data-do="devs">Päivitä laitteet</button></div><p class="small" style="margin-top:8px">Jos laite puuttuu, avaa sillä Spotify ja soita hetki jotain.</p>`:''}</section>
  ${sp?`<section><h2>Spotify-yhteys</h2>${!canSpotify?'<p>Kirjautuminen toimii vasta https-osoitteessa.</p>':tok?'<p>Yhdistetty.</p><button data-do="logout">Kirjaudu ulos</button>':`<ol class="small"><li>Avaa <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Spotifyn kehittäjäsivu</a> ja luo sovellus (Web API).</li><li>Lisää Redirect URI: <code>${esc(REDIR)}</code></li><li>Kopioi Client ID tähän. Client secretiä ei tarvita.</li></ol><input id="cid" value="${esc(store.get('cid',''))}" placeholder="Client ID" aria-label="Client ID" autocomplete="off"><button class="main" style="margin-top:8px" data-do="login">Kirjaudu Spotifyyn</button>`}</section>`:''}
- ${cfg.mode!=='cards'?`<section><h2>Pelin pituus</h2><select id="target" aria-label="Voittoon tarvittavat kortit">${[5,7,10,15].map(n=>opt(n,n+' korttia voittaa',cfg.target)).join('')}</select></section>`:''}
+ ${cfg.mode!=='cards'?`<section><h2>Pelin pituus</h2><select id="target" aria-label="Montako korttia peli kestää">${[5,7,10,15].map(n=>opt(n,n+' korttiin asti',cfg.target)).join('')}</select></section>`:''}
  <button class="main" style="margin-top:16px" data-do="${multi?'open':'start'}"${busy||(sp&&!tok)?' disabled':''}>${busy||(sp&&!tok?'Yhdistä ensin Spotify':multi?'Avaa huone':'Aloita peli')}</button>
- ${game?`<section><details><summary>Säännöt</summary><ol><li>Jokainen joukkue saa yhden aloituskortin ja 2 merkkiä.</li><li>Kuunnelkaa biisi ja raahatkaa kortti oikeaan väliin omalla aikajanalla. Paikkaa voi myös napauttaa.</li><li>Muut voivat haastaa yhdellä merkillä ja ehdottaa toista paikkaa. Jos te olitte väärässä ja haastaja oikeassa, kortti menee haastajalle.</li><li>Artistin ja biisin nimeämisestä saa merkin. Merkkejä voi olla enintään 5.</li><li>Yhdellä merkillä voi vaihtaa biisin, kolmella ostaa kortin suoraan.</li></ol></details></section>`:''}`;
+ ${game?`<section><details><summary>Säännöt</summary><ol><li>Jokainen joukkue saa yhden aloituskortin ja 2 merkkiä.</li><li>Kuunnelkaa biisi ja raahatkaa kortti oikeaan väliin omalla aikajanalla. Paikkaa voi myös napauttaa.</li><li>Muut voivat haastaa yhdellä merkillä ja ehdottaa toista paikkaa. Jos te olitte väärässä ja haastaja oikeassa, kortti menee haastajalle.</li><li>Pisteet: oikea paikka 1, artisti 2, biisi 2 ja tarkka vuosi 3. Sanokaa arvaukset ääneen ennen paljastusta.</li><li>Kun tiedätte sekä artistin että biisin, saatte myös merkin. Merkkejä voi olla enintään 5.</li><li>Peli päättyy, kun joku saa kortit täyteen. Eniten pisteitä kerännyt voittaa.</li><li>Yhdellä merkillä voi vaihtaa biisin, kolmella ostaa kortin suoraan.</li></ol></details></section>`:''}`;
 }
 const cardHtml=c=>`<div class="card" style="background:${decade(c.y)}"><b>${c.y}</b><span>${esc(c.t)}<br>${esc(c.a)}</span></div>`;
 const player=big=>`<button id="disc" data-do="play" class="disc ${big?'':'lil'} ${playing?'spin':''}" aria-label="${playing?'Tauko':'Soita'}"${S.cur?'':' disabled'}>${icon()}</button>`;
@@ -864,14 +883,13 @@ function render(){
  if(S.mode==='cards'){
   app.innerHTML=top+(S.phase==='reveal'?revealCard()+`<button class="main" style="margin-top:14px" data-do="next">Seuraava biisi</button>`:
   `<div style="margin:28px 0">${player(true)}</div>${failed||`<p style="text-align:center;font-weight:700;font-size:20px">${S.cur?'Biisi '+S.n:'Haetaan biisiä…'}</p><button class="main" data-do="reveal"${S.cur?'':' disabled'}>Paljasta</button><button style="width:100%;margin-top:8px" data-do="swap"${S.cur?'':' disabled'}>Vaihda biisi</button>`}`);return}
- const t=S.teams[S.turn],score=`<div class="score">${S.teams.map((x,i)=>`<div class="${i===S.turn?'now':''}"><b>${esc(x.name)}</b>${x.cards.length}/${S.target} korttia, ${x.tokens} merkkiä</div>`).join('')}</div>`;
+ const t=S.teams[S.turn],score=`<div class="score">${S.teams.map((x,i)=>`<div class="${i===S.turn?'now':''}"><b>${esc(x.name)}</b>${x.pts||0} pistettä<br>${x.cards.length}/${S.target} korttia, ${x.tokens} merkkiä</div>`).join('')}</div>`;
  if(S.phase==='win'){const w=S.teams[S.winner];
-  app.innerHTML=top+`<section style="text-align:center;background:var(--pink);color:#fff"><p style="font-size:20px;margin:0">Voittaja</p><h1>${esc(w.name)}</h1></section><section>${w.cards.map(c=>`<div style="margin:6px 0">${cardHtml(c)}</div>`).join('')}</section><button class="main" style="margin-top:14px" data-do="end">Uusi peli</button>`;return}
+  app.innerHTML=top+`<section style="text-align:center;background:var(--pink);color:#fff"><p style="font-size:20px;margin:0">Voittaja</p><h1>${esc(w.name)}</h1><p style="margin:8px 0 0">${w.pts||0} pistettä</p></section><section>${w.cards.map(c=>`<div style="margin:6px 0">${cardHtml(c)}</div>`).join('')}</section><button class="main" style="margin-top:14px" data-do="end">Uusi peli</button>`;return}
  if(S.phase==='reveal'){const ok=isRight(),st=stealRight();
   app.innerHTML=top+score+`<p class="verdict" role="status">${S.bought?`${esc(t.name)} osti kortin`:ok?`Oikein! Kortti: ${esc(t.name)}`:st?`Väärin! Kortin vie ${esc(S.teams[S.steal.team].name)}`:'Väärin, kortti menee pois'}</p>${revealCard()}
-  ${S.bought?'':`<button style="width:100%;margin-top:14px;background:#fff" class="${S.bonus?'on':''}" data-do="bonus" aria-pressed="${S.bonus}">${S.bonus?'✓ ':''}${esc(t.name)} tiesi artistin ja biisin: +1 merkki</button>`}
-  <button class="main" style="margin-top:10px" data-do="next">Seuraava vuoro</button>`;
-  if(S.bonus){const b=app.querySelector('[data-do=bonus]');b.style.background='var(--ink)'}return}
+  <section><h2>Mitä ${esc(t.name)} tiesi?</h2><div class="row">${['a','t','y'].map(k=>`<button style="flex:1 1 30%" data-bon="${k}" class="${S.bon?.[k]?'on':''}" aria-pressed="${!!S.bon?.[k]}">${{a:'Artisti',t:'Biisi',y:'Tarkka vuosi'}[k]}<br><small>+${PT[k]} p</small></button>`).join('')}</div></section>
+  <button class="main" style="margin-top:10px" data-do="next">Seuraava vuoro</button>`;return}
  const stealing=S.phase==='steal',who=stealing?S.teams[S.steal.team]:t,sl=stealing?S.steal.slot:S.slot;
  const slot=i=>{const mine=stealing&&i===S.slot,on=sl===i;return`<button class="slot ${mine?'their':on?'on':''}" data-slot="${i}" ${mine||!S.cur?'disabled':''} aria-pressed="${on}">${mine?esc(t.name)+' valitsi tämän':on?'? Biisi on tässä':t.cards.length===0?'Tähän':i===0?'Ennen vuotta '+t.cards[0].y:i===t.cards.length?'Vuoden '+t.cards[i-1].y+' jälkeen':'Tähän väliin'}</button>`};
  const can=S.teams.map((x,i)=>i!==S.turn&&x.tokens>0?i:-1).filter(i=>i>=0);
@@ -929,16 +947,29 @@ function tally(){const t=S.phase==='steal'?S.steal.team:S.turn,ps=members(t),n={
  const m=Math.max(0,...Object.values(n)),top=Object.keys(n).filter(k=>n[k]===m).map(Number);
  return{all:ps.length>0&&voted===ps.length,top,win:top.length===1?top[0]:null}}
 const rivals=()=>S.teams.map((_,i)=>i).filter(i=>i!==S.turn&&S.teams[i].tokens>0&&members(i).length);
-function lock(slot){S.due=null;
+/* Kun tiimi on eri mieltä: valitaan ehdotuksista, ja tasatilanteessa kapteeni päättää. Kapteeni vaihtuu joka biisillä. */
+const captain=()=>{const ps=members(S.phase==='steal'?S.steal.team:S.turn).sort();return ps[S.n%ps.length]};
+function pickStep(now){const k=S.pick,ps=members(S.phase==='steal'?S.steal.team:S.turn);if(!ps.length)return;
+ if(k.cap){const c=captain();if(!ps.includes(k.cap)){k.cap=c;render()}return}
+ if(!ps.every(p=>k.v[p]!=null)){if(S.due){S.due=null;render()}return}
+ const n={};for(const p of ps)n[k.v[p]]=(n[k.v[p]]||0)+1;const m=Math.max(...Object.values(n)),top=Object.keys(n).filter(x=>n[x]===m).map(Number);
+ if(top.length>1){k.c=top.sort((a,b)=>a-b);k.cap=captain();S.due=null;return render()}
+ if(!S.due){S.due=now+3000;render()}else if(now>=S.due&&!typing(now))lock(top[0])}
+function lock(slot){S.due=null;S.pick=null;
  if(S.phase==='steal'){S.steal.slot=slot;return acts.reveal()}
  S.slot=slot;S.votes={};if(rivals().length){S.phase='challenge';S.pass={};S.due=Date.now()+15000;render()}else reveal()}
+/* Odota hetki, jos joku kirjoittaa arvausta, mutta enintään 20 s. */
+const typing=now=>now-(S.lastG||0)<2500&&now-S.due<20000;
 function tick(){
  if(M!=='host'||!S)return;const now=Date.now();
- if((S.phase==='place'||S.phase==='steal')&&S.cur){const y=tally();
-  if(y.all&&y.win!=null){if(!S.due){S.due=now+4000;render()}else if(now>=S.due)return lock(y.win)}else if(S.due){S.due=null;render()}}
- else if(S.phase==='challenge'){const r=rivals().flatMap(members);if(now>=S.due||r.every(p=>S.pass[p])){S.due=null;reveal()}}
+ if((S.phase==='place'||S.phase==='steal')&&S.cur&&S.pick)pickStep(now);
+ else if((S.phase==='place'||S.phase==='steal')&&S.cur){const y=tally();
+  const ds=[...new Set(members(S.phase==='steal'?S.steal.team:S.turn).map(p=>S.votes[p]))];
+  if(y.all&&ds.length>1){S.pick={c:ds.sort((a,b)=>a-b),v:{},cap:null};S.due=null;return render()}
+  if(y.all&&y.win!=null){if(!S.due){S.due=now+8000;render()}else if(now>=S.due&&!typing(now))return lock(y.win)}else if(S.due){S.due=null;render()}}
+ else if(S.phase==='challenge'){const r=rivals().flatMap(members);if((now>=S.due||r.every(p=>S.pass[p]))&&!typing(now)){S.due=null;reveal()}}
  else if(S.phase==='reveal'){const ps=Object.keys(S.players).filter(on);
-  if(!S.bought&&ps.every(p=>S.yes[p]!=null)){if(!S.due){S.due=now+4000;render()}else if(now>=S.due)return next()}else if(S.due){S.due=null;render()}}
+  if(ps.every(p=>S.yes[p])){if(!S.due){S.due=now+2000;render()}else if(now>=S.due)return next()}else if(S.due){S.due=null;render()}}
  if(now-lastPush>7000)render();
 }
 setInterval(()=>{tick();if(M==='client'){if(Date.now()-lastHi>8000)send({a:'hi',name:cfg.name});paint()}},500);
@@ -958,14 +989,18 @@ function act(p,m){
   case'nt':if(!host||S.phase!=='lobby')return;S.nt=m.n;Object.keys(S.players).forEach((x,i)=>S.players[x].t=S.nt?i%S.nt:0);break;
   case'begin':if(host&&S.phase==='lobby'&&!S.busy)start(S);return;
   case'play':if(S.cur)toggle();return;
-  case'vote':{const st=S.phase==='steal',c=S.teams[S.turn]?.cards;if(!S.cur||!(st?me.t===S.steal.team:S.phase==='place'&&mine)||!Number.isInteger(m.slot)||m.slot<0||m.slot>c.length||(st&&m.slot===S.slot))return;
+  case'vote':{const st=S.phase==='steal',c=S.teams[S.turn]?.cards;if(!S.cur||S.pick||!(st?me.t===S.steal.team:S.phase==='place'&&mine)||!Number.isInteger(m.slot)||m.slot<0||m.slot>c.length||(st&&m.slot===S.slot))return;
    S.votes[p]=m.slot;S.due=null;break}
+  case'pick':{const st=S.phase==='steal',k=S.pick;if(!k||!['place','steal'].includes(S.phase)||me.t!==(st?S.steal.team:S.turn)||!k.c.includes(m.slot))return;
+   if(k.cap){if(p!==k.cap)return;return lock(m.slot)}k.v[p]=m.slot;S.due=null;break}
   case'skip':if(S.phase!=='place'||!mine||!S.cur||tk<1)return;S.skip[p]=!S.skip[p];if(half(S.skip))return acts.skip();break;
   case'buy':if(S.phase!=='place'||!mine||!S.cur||tk<3)return;S.buy[p]=!S.buy[p];if(half(S.buy))return acts.buy();break;
-  case'challenge':if(S.phase!=='challenge'||!rivals().includes(me.t))return;S.phase='steal';S.steal={team:me.t,slot:null};S.votes={};S.due=null;break;
+  case'challenge':if(S.phase!=='challenge'||!rivals().includes(me.t))return;S.phase='steal';S.steal={team:me.t,slot:null};S.votes={};S.pick=null;S.due=null;break;
   case'pass':if(S.phase!=='challenge')return;S.pass[p]=true;break;
-  case'yes':if(S.phase!=='reveal')return;S.yes[p]=!!m.v;S.due=null;break;
-  case'force':if(!host)return;if(S.phase==='challenge'){S.due=null;return reveal()}{const y=tally();if(y.top.length)return lock(y.top[Math.floor(Math.random()*y.top.length)]);return toast('Kukaan ei ole vielä äänestänyt.')}
+  case'yes':if(S.phase!=='reveal')return;S.yes[p]=true;break;
+  case'guess':{if(!['place','challenge','steal'].includes(S.phase)||!S.cur||m.n!==S.n||m.gid!==S.gid)return;const g=m.g||{},c=x=>String(x??'').slice(0,60);S.guess[p]={a:c(g.a),t:c(g.t),y:c(g.y).slice(0,4)};S.lastG=Date.now();break}
+  case'fix':if(!host||S.phase!=='reveal'||!S.players[m.q]||!['a','t'].includes(m.k))return;(S.ov[m.q]??={})[m.k]=!res(m.q)[m.k];break;
+  case'force':if(!host)return;if(S.phase==='challenge'){S.due=null;return reveal()}if(S.pick){const c=S.pick.c;return lock(c[Math.floor(Math.random()*c.length)])}{const y=tally();if(y.top.length)return lock(y.top[Math.floor(Math.random()*y.top.length)]);return toast('Kukaan ei ole vielä äänestänyt.')}
   case'pt':if(!host||S.phase!=='place')return;S.turn=(S.turn+1)%S.teams.length;return draw();
   case'next':if(host&&S.phase==='reveal')next();return;
   case'retry':if(host)acts.retry();return;
@@ -976,14 +1011,15 @@ function act(p,m){
 }
 function send(m){m.id=b64(crypto.getRandomValues(new Uint8Array(6)));
  if(M==='host')return act(pid,m);
- if(M!=='client')return;lastHi=Date.now();if(m.a==='vote'&&V){V.votes[pid]=m.slot;V.due=null;paint()}if(m.a==='yes'&&V){V.yes[pid]=m.v;paint()}if(m.a==='pass'&&V){V.pass[pid]=true;paint()}
+ if(M!=='client')return;lastHi=Date.now();if(m.a==='vote'&&V){V.votes[pid]=m.slot;V.due=null;paint()}if(m.a==='yes'&&V){V.yes[pid]=true;paint()}if(m.a==='pick'&&V?.pick&&!V.pick.cap){V.pick.v[pid]=m.slot;V.due=null;paint()}if(m.a==='pass'&&V){V.pass[pid]=true;paint()}
  Net.pub('c',{...m,p:pid})}
 /* Näkymä puhelimille: biisin tiedot mukana vasta paljastuksessa. */
 function view(){const o=S.phase==='reveal'||S.phase==='win'||S.phase==='lose',t=S.teams[S.turn];let msg='',ok=false;
  if(S.phase==='reveal'){ok=isRight();msg=S.bought?`${t.name}: kortti ostettu`:ok?`Oikein! Kortti: ${t.name}`:stealRight()?`Väärin! Kortin vie ${S.teams[S.steal.team].name}`:'Väärin, kortti menee pois'}
- return{rev:Date.now(),host:pid,code:S.code,phase:S.phase,nt:S.nt,busy:S.busy||'',teams:S.teams,turn:S.turn,target:S.target,miss:S.miss||0,n:S.n,has:!!S.cur,playing,votes:S.votes||{},yes:S.yes||{},skip:S.skip||{},buy:S.buy||{},pass:S.pass||{},
-  slot:S.phase==='place'?null:S.slot,steal:S.steal,cur:o&&S.cur?{y:S.cur.y,a:S.cur.a,t:S.cur.t}:null,msg,ok,bought:!!S.bought,winner:S.winner,err:S.err&&!S.cur?S.err:'',
-  due:S.due||null,left:S.due?S.due-Date.now():0,riv:S.phase==='challenge'?rivals():[],players:Object.keys(S.players).map(p=>({id:p,n:S.players[p].n,t:S.players[p].t,on:on(p)}))}}
+ const G2={};if(S.phase==='reveal')for(const p in S.players){const g=S.guess[p];if(g&&(g.a||g.t||g.y))G2[p]={g,r:res(p)}}
+ return{pick:S.pick||null,gid:S.gid,gs:G2,tr:S.phase==='reveal'?S.teams.map((_,i)=>teamRes(i)):[],rev:Date.now(),host:pid,code:S.code,phase:S.phase,nt:S.nt,busy:S.busy||'',teams:S.teams,turn:S.turn,target:S.target,miss:S.miss||0,n:S.n,has:!!S.cur,playing,votes:S.votes||{},yes:S.yes||{},skip:S.skip||{},buy:S.buy||{},pass:S.pass||{},
+  slot:S.phase==='place'?null:S.slot,steal:S.steal,cur:o&&S.cur?{y:S.cur.y,a:S.cur.a,t:S.cur.t}:null,wt:S.phase==='reveal'?(isRight()?S.turn:stealRight()?S.steal.team:-1):-1,msg,ok,bought:!!S.bought,winner:S.winner,err:S.err&&!S.cur?S.err:'',
+  due:S.due||null,left:S.due?S.due-Date.now():0,riv:S.phase==='challenge'?rivals():[],players:Object.keys(S.players).map(p=>({id:p,n:S.players[p].n,t:S.players[p].t,pts:S.players[p].pts||0,gd:!!(S.guess?.[p]&&Object.values(S.guess[p]).some(Boolean)),on:on(p)}))}}
 function pushView(){save();if(M!=='host')return;V=view();setDue(V);lastPush=Date.now();Net.pub('s',V,true);paint()}
 let dues={};const setDue=v=>{if(v.due&&dues.id!==v.due)dues={id:v.due,total:v.left,end:Date.now()+v.left}};
 
@@ -1017,12 +1053,17 @@ async function leaveRoom(){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&M){navigator.wakeLock?.request('screen').catch(()=>{});if(M==='client')send({a:'hi',name:cfg.name});else render()}});
 
 /* Yksi näkymä kaikille puhelimille. Piirtoa ei tehdä kesken kosketuksen. */
-let lastHtml='',lastPhase='',down=false,pend=false;
+let lastHtml='',lastPhase='',down=false,pend=false,G=store.get('guess',{}),gt=0;
+const gk=()=>V.gid+'/'+V.n;
+const guessing=()=>V&&V.has&&['place','challenge','steal'].includes(V.phase)&&G.k===gk()&&!(V.phase==='challenge'&&V.riv.includes(V.players.find(p=>p.id===pid)?.t)&&!V.pass[pid]);
+const sendG=()=>{clearTimeout(gt);gt=0;if(M&&V)send({a:'guess',gid:V.gid,n:V.n,g:{a:G.a,t:G.t,y:G.y}})};
+app.addEventListener('focusout',e=>{if(e.target.dataset?.g&&gt)sendG()});
 addEventListener('pointerdown',()=>down=true,true);
 for(const e of['pointerup','pointercancel'])addEventListener(e,()=>setTimeout(()=>{down=false;if(pend)paint()},60),true);
 app.addEventListener('focusout',()=>setTimeout(()=>pend&&paint(),50));
 function paint(){if(!M)return;
- if(down||drag?.on||document.activeElement?.id==='yr'){pend=true;return}pend=false;
+ if(down||drag?.on||document.activeElement?.id==='yr'||(document.activeElement?.dataset?.g&&guessing())){pend=true;return}pend=false;
+ if(V?.has&&G.k!==gk()){G={k:gk(),a:'',t:'',y:''};store.set('guess',G)}
  const h=V?mhtml(V):`<div class="bar" style="background:var(--ink)"><b>Etsitään huonetta ${esc(joinCode)}…</b><span>${Date.now()-lastHost>6000?'Huonetta ei löydy. Onko koodi oikein ja isännän puhelin auki?':'Hetki vain.'}</span></div><button style="margin-top:14px" data-do="leave">Poistu</button>`;
  if(h===lastHtml)return;lastHtml=h;app.innerHTML=h;
  const c=app.querySelector('.cd i');if(c){c.style.animationDuration=dues.total+'ms';c.style.animationDelay=(dues.end-Date.now()-dues.total)+'ms'}
@@ -1043,34 +1084,40 @@ function mhtml(V){
   return dead+(host?`<h1 style="font-size:32px;text-align:center">Kaverit mukaan</h1><section style="text-align:center">${qr(url)}<p style="margin:0">Skannaa puhelimen kameralla tai avaa<br><b>${esc(url.replace(/^https?:\/\//,'').replace(/\/?#.*/,''))}</b> ja syötä koodi</p><div class="code">${V.code}</div>${navigator.share?'<button data-do="share">Lähetä linkki</button>':''}</section>`:bar('var(--ink)','Olet mukana, '+esc(me.n)+'!',g>1?'Valitse tiimisi.':'Odotetaan, että isäntä aloittaa.'))+
   `<section><h2>Pelaajat (${ps.length})</h2>${host?`<div class="row" style="margin-bottom:12px">${[[1,'1 tiimi'],[2,'2 tiimiä'],[3,'3 tiimiä'],[0,'Kukin yksin']].map(([n,l])=>mb({a:'nt',n},l,V.nt===n?'on':'',`style="flex:1 1 40%" aria-pressed="${V.nt===n}"`)).join('')}</div>`:''}
   ${g>1?COLORS.slice(0,g).map(([n,c],i)=>`<div class="tm" style="background:${c}">${me.t!==i?mb({a:'team',t:i},'Liity tähän'):''}<b>${n}</b><div>${chips(team(i))||'Ei vielä ketään'}</div><div style="clear:both"></div></div>`).join(''):`<div class="tm" style="background:var(--ink)">${chips(ps)}</div>`}
-  <p class="small" style="margin:12px 0 0">${g===1?`Yhteispeli: kerätkää ${host?cfg.target:'tarvittavat'} korttia ennen kuin tulee 3 virhettä.`:g?'Tiimi äänestää paikan yhdessä. Muut tiimit voivat haastaa.':'Jokainen kerää omaa aikajanaansa.'}</p></section>
+  <p class="small" style="margin:12px 0 0">${g===1?`Yhteispeli: kerätkää ${host?cfg.target:'tarvittavat'} korttia ennen kuin tulee 3 virhettä.`:g?'Tiimi äänestää paikan yhdessä. Muut tiimit voivat haastaa.':'Jokainen kerää omaa aikajanaansa.'}</p><p class="small" style="margin:8px 0 0"><b>Pisteet:</b> oikea paikka ${PT.place}, artisti ${PT.a}, biisi ${PT.t}, tarkka vuosi ${PT.y}. Kaikki saavat arvata joka biisiä. ${g===1?'':'Eniten pisteitä voittaa, kun joku saa kortit täyteen.'}</p></section>
   ${host?mb({a:'begin'},V.busy||'Aloita peli','main',`style="margin-top:14px"${V.busy?' disabled':''}`):V.busy?bar('var(--pink)',esc(V.busy)):''}`+foot}
  const coop=T.length===1;
- const score=`<div class="score">${T.map((x,i)=>`<div class="${i===V.turn&&!coop?'now':''}" style="border-left:8px solid ${x.color}"><b>${esc(x.name)}</b>${x.cards.length}/${V.target} korttia${coop?', ':'<br>'}${x.tokens} merkkiä${coop?`, virheitä ${V.miss}/3`:''}</div>`).join('')}</div>`;
+ const score=`<div class="score">${T.map((x,i)=>`<div class="${i===V.turn&&!coop?'now':''}" style="border-left:8px solid ${x.color}"><b>${esc(x.name)}</b><span style="font-size:17px;font-weight:900">${x.pts||0} p</span><br>${x.cards.length}/${V.target} korttia${coop?', ':'<br>'}${x.tokens} merkkiä${coop?`, virheitä ${V.miss}/3`:''}</div>`).join('')}</div>`;
  const hostBox=b=>host&&b?`<div class="host"><p>Vain sinulle, isäntä</p><div class="row">${b}</div></div>`:'';
  if(V.phase==='win'||V.phase==='lose'){const w=T[V.winner??0];
-  return dead+`<section style="text-align:center;background:${V.phase==='win'?w.color:'#141414'};color:#fff;margin-top:0"><p style="font-size:20px;margin:0">${V.phase==='win'?(coop?'Te voititte!':'Voittaja'):'3 virhettä, peli päättyi'}</p><h1>${esc(w.name)}</h1><p style="margin:8px 0 0">${w.cards.length} korttia</p></section><section>${w.cards.map(c=>`<div style="margin:6px 0">${cardHtml(c)}</div>`).join('')}</section>${host?mb({a:'again'},'Pelataan uudestaan','main','style="margin-top:14px"'):bar('var(--ink)','Odotetaan isäntää','Uusi peli alkaa samassa huoneessa.')}`+foot}
+  return dead+`<section style="text-align:center;background:${V.phase==='win'?w.color:'#141414'};color:#fff;margin-top:0"><p style="font-size:20px;margin:0">${V.phase==='win'?(coop?'Te voititte!':'Voittaja'):'3 virhettä, peli päättyi'}</p><h1>${esc(w.name)}</h1><p style="margin:8px 0 0">${w.pts||0} pistettä, ${w.cards.length} korttia</p></section><section><h2>Pistetaulukko</h2>${coop?'':[...T].sort((a,b)=>(b.pts||0)-(a.pts||0)).map(x=>`<p style="margin:0 0 4px"><b>${esc(x.name)}</b>: ${x.pts||0} p</p>`).join('')}<p class="small" style="margin:10px 0 4px">Parhaat arvaajat</p>${[...V.players].sort((a,b)=>b.pts-a.pts).map((p,i)=>`<p style="margin:0 0 4px">${i+1}. <b>${esc(p.n)}</b>: ${p.pts} p</p>`).join('')}</section><section>${w.cards.map(c=>`<div style="margin:6px 0">${cardHtml(c)}</div>`).join('')}</section>${host?mb({a:'again'},'Pelataan uudestaan','main','style="margin-top:14px"'):bar('var(--ink)','Odotetaan isäntää','Uusi peli alkaa samassa huoneessa.')}`+foot}
  if(V.phase==='load')return dead+score+bar('var(--ink)','Jaetaan aloituskortit…')+foot;
  if(V.err)return dead+score+bar('#141414','Biisiä ei saatu',esc(V.err))+(host?mb({a:'retry'},'Yritä uudelleen','main','style="margin-top:14px"'):'')+foot;
- if(V.phase==='reveal'){const c=V.cur,my=V.yes[pid],left=ps.filter(p=>V.yes[p.id]==null);
+ if(V.phase==='reveal'){const c=V.cur,my=V.yes[pid],left=ps.filter(p=>!V.yes[p.id]);
   return dead+score+bar(V.ok?'#0b6e3a':'#141414',esc(V.msg))+`<div class="big" style="background:${decade(c.y)}"><b>${c.y}</b><strong>${esc(c.t)}</strong>${esc(c.a)}</div>
-  ${V.bought?'':`<section><h2>Sanoiko ${coop?'joku':esc(t.name)} artistin ja biisin oikein?</h2><div class="row">${mb({a:'yes',v:true},'Kyllä, +1 merkki',my===true?'on':'')}${mb({a:'yes',v:false},'Ei',my===false?'on':'')}</div>${left.length?`<p class="small" style="margin:10px 0 0">Vastaamatta: ${names(left)}</p>`:''}${cd}</section>`}
-  ${host?mb({a:'next'},'Jatka heti','main','style="margin-top:14px"'):V.bought?bar('var(--ink)','Odotetaan isäntää'):''}
-  ${hostBox(`${mb({a:'play'},V.playing?'Tauko':'Soita')}<button data-do="yr">Korjaa vuosi</button><div id="yrbox" class="team" style="flex:1 1 100%;margin:0" hidden><input id="yr" type="number" inputmode="numeric" value="${c.y}" aria-label="Oikea vuosi"><button data-do="yrok" style="width:auto;padding:0 16px">Tallenna</button></div>`)}`+foot}
- const st=V.phase==='steal',ch=V.phase==='challenge',at=st?V.steal.team:V.turn,A=T[at],voters=team(at),can=me.t===at&&!ch&&V.has,mv=V.votes[pid];
+  <section><h2>Pisteet</h2>${T.map((x,i)=>{const q=V.tr[i],pl=V.wt===i,l=[pl?'paikka +'+PT.place:'',...['a','t','y'].map(k=>q[k]?GL[k]+' +'+PT[k]:'')].filter(Boolean),n=(pl?PT.place:0)+sum(q);return`<p style="margin:0 0 6px"><b>${esc(x.name)}: +${n}</b>${l.length?' ('+l.join(', ')+')':''}</p>`}).join('')}
+  ${Object.keys(V.gs).length?`<ul class="pts" style="margin-top:12px">${V.players.filter(p=>V.gs[p.id]).map(p=>{const{g,r}=V.gs[p.id];return`<li><b>${esc(p.n)}</b>${['a','t','y'].filter(k=>g[k]).map(k=>{const h=`${r[k]?'✓':'✗'} ${esc(g[k])}`;return host&&k!=='y'?mb({a:'fix',q:p.id,k},h,'tag '+(r[k]?'ok':'')):`<span class="tag ${r[k]?'ok':''}">${h}</span>`}).join('')}</li>`}).join('')}</ul>${host?'<p class="small" style="margin:8px 0 0">Napauta arvausta, jos peli tulkitsi sen väärin.</p>':''}`:'<p class="small" style="margin:0">Kukaan ei arvannut nimiä.</p>'}</section>
+  ${my?`<p style="font-weight:700;text-align:center;margin:14px 0 0">${left.length?'Odotetaan: '+names(left):'Seuraava biisi tulee…'}</p>`:mb({a:'yes'},'Valmis, seuraava biisi','main','style="margin-top:14px"')}
+  ${hostBox(`${mb({a:'next'},'Jatka heti')}${mb({a:'play'},V.playing?'Tauko':'Soita')}<button data-do="yr">Korjaa vuosi</button><div id="yrbox" class="team" style="flex:1 1 100%;margin:0" hidden><input id="yr" type="number" inputmode="numeric" value="${c.y}" aria-label="Oikea vuosi"><button data-do="yrok" style="width:auto;padding:0 16px">Tallenna</button></div>`)}`+foot}
+ const st=V.phase==='steal',ch=V.phase==='challenge',at=st?V.steal.team:V.turn,A=T[at],voters=team(at),can=me.t===at&&!ch&&V.has&&!V.pick,mv=V.votes[pid];
  const wait=voters.filter(p=>V.votes[p.id]==null),cnt={};for(const p of voters)if(V.votes[p.id]!=null)(cnt[V.votes[p.id]]??=[]).push(p);
- const sizes=Object.values(cnt).map(x=>x.length),tie=!wait.length&&sizes.filter(x=>x===Math.max(...sizes)).length>1;
+ 
+ const where=i=>t.cards.length===0?'Tähän':i===0?'Ennen vuotta '+t.cards[0].y:i===t.cards.length?'Vuoden '+t.cards[i-1].y+' jälkeen':t.cards[i-1].y+' ja '+t.cards[i].y+' väliin',K=V.pick;
  let head;
  if(!V.has)head=bar(t.color,coop?'Haetaan biisiä…':`Vuorossa: ${esc(t.name)}`,coop?'':'Haetaan biisiä…');
  else if(ch){const riv=V.riv.includes(me.t);
   head=riv?bar('var(--pink)','Haastatteko?',`Musta paikka on vastustajan valinta. Haaste maksaa 1 merkin.`)+cd+(V.pass[pid]?'<p style="font-weight:700;margin:12px 0 0">Ohitit. Odotetaan muita.</p>':`<div class="row" style="margin-top:10px">${mb({a:'challenge'},'Haastetaan','main')}${mb({a:'pass'},'Ei haasteta','',"style='background:#fff;min-height:56px'")}</div>`):bar('var(--ink)','Paikka lukittu',`Haastavatko muut?`)+cd}
- else if(can)head=bar(A.color,V.due?'Lukitaan pian!':tie?'Tasatilanne!':mv==null?(st?'Raahaa kortti toiseen paikkaan':'Raahaa ? oikeaan väliin'):'Äänesi on annettu',V.due?'Voit vielä vaihtaa.':tie?'Jonkun pitää vaihtaa ääntään.':mv==null?(voters.length>1?'Tai napauta paikkaa. Tiimin enemmistö ratkaisee.':'Tai napauta paikkaa.'):`Odotetaan: ${names(wait)}. Voit vielä vaihtaa.`)+cd;
+ else if(K&&!ch){const cap=K.cap&&V.players.find(p=>p.id===K.cap),mineT=me.t===at,ok=mineT&&(!K.cap||K.cap===pid),lf=voters.filter(p=>K.v[p.id]==null);
+  head=bar(A.color,cap?(K.cap===pid?'Tasan! Sinä päätät':`Tasan! ${esc(cap.n)} päättää`):!mineT?`${esc(A.name)} valitsee paikkaa`:V.due?'Lukitaan pian!':K.c.length===2?'Kumpi paikka?':'Mikä näistä paikoista?',cap?'Kapteeni vaihtuu joka biisillä.':!mineT?'Tiimi ehdotti useaa paikkaa.':V.due?'Voit vielä vaihtaa.':K.v[pid]==null?'Ehdotitte eri paikkoja. Keskustelkaa ja äänestäkää.':'Odotetaan: '+names(lf))+cd+
+   `<div>${K.c.map(i=>{const pr=voters.filter(p=>V.votes[p.id]===i),vs=cap?[]:voters.filter(p=>K.v[p.id]===i),me1=K.v[pid]===i&&!cap;return`<button class="pick" style="${me1?'background:var(--pink);color:#fff':''}" data-m='${JSON.stringify({a:'pick',slot:i})}' ${ok?'':'disabled'} aria-pressed="${me1}">${where(i)}<small>Ehdotti: ${names(pr)||'ei enää kukaan'}${vs.length?`<br>Ääniä ${vs.length}: ${names(vs)}`:''}</small></button>`}).join('')}</div>`}
+ else if(can)head=bar(A.color,V.due?'Lukitaan pian!':mv==null?(st?'Raahaa kortti toiseen paikkaan':'Raahaa ? oikeaan väliin'):'Äänesi on annettu',V.due?'Voit vielä vaihtaa paikkaa tai arvata nimen.':mv==null?(voters.length>1?'Jokainen ehdottaa paikkaa. Jos ehdotukset eroavat, tiimi päättää.':'Tai napauta paikkaa.'):`Odotetaan: ${names(wait)}. Voit vielä vaihtaa.`)+cd;
  else head=bar(A.color,`${st?'Haastaja':'Vuorossa'}: ${esc(A.name)}`,st?'Katsotaan, kumpi on oikeassa.':'Kuuntele. Pian voit haastaa.')+cd;
  const slot=i=>{const mineS=st||ch?V.slot===i:false,v=cnt[i]||[],me1=can&&mv===i,l=t.cards.length===0?'Tähän':i===0?'Ennen vuotta '+t.cards[0].y:i===t.cards.length?'Vuoden '+t.cards[i-1].y+' jälkeen':'Tähän väliin';
   return`<button class="slot ${mineS?'their':me1?'on':v.length?'votes':''}" data-slot="${i}" ${can&&!mineS?'':'disabled'} aria-pressed="${me1}">${mineS?'Valinta: '+esc(t.name):l}${v.length?`<br>${chips(v)}`:''}</button>`};
  const sk=voters.filter(p=>V.skip[p.id]).length,by=voters.filter(p=>V.buy[p.id]).length,need=Math.floor(voters.length/2)+1,vt=n=>voters.length>1?`<br><small>${n}/${need} ääntä</small>`:'';
  return dead+score+head+(V.has?`<div id="player"><button id="disc" data-m='{"a":"play"}' class="disc lil ${V.playing?'spin':''}" aria-label="${V.playing?'Tauko':'Soita'}">${V.playing?'<svg viewBox="0 0 24 24"><path d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg>':'<svg viewBox="0 0 24 24"><path d="M6 3l15 9-15 9z"/></svg>'}</button><div><b>${V.playing?'Biisi soi':'Soita biisi'}</b><small>Biisi ${V.n}</small></div>${can?'<button class="mystery" data-drag aria-label="Raahaa biisikortti aikajanalle">?<i>Raahaa</i></button>':''}</div>`:'')+
- `<section>${coop?'':`<h2>${esc(t.name)}: aikajana</h2>`}${slot(0)}${t.cards.map((c,i)=>cardHtml(c)+slot(i+1)).join('')}</section>
+ `<section>${`<h2>${coop?'Aikajana':esc(t.name)+': aikajana'}</h2>`}${slot(0)}${t.cards.map((c,i)=>cardHtml(c)+slot(i+1)).join('')}</section>
+ ${V.has?`<section><h2>Mikä biisi? ${me.t===V.turn||coop?'':'Sinäkin voit arvata'}</h2><div class="g"><input data-g="a" value="${esc(G.a)}" maxlength="60" placeholder="Artisti, +${PT.a} p" aria-label="Artisti" autocomplete="off" autocorrect="off" spellcheck="false"><input data-g="t" value="${esc(G.t)}" maxlength="60" placeholder="Biisi, +${PT.t} p" aria-label="Biisin nimi" autocomplete="off" autocorrect="off" spellcheck="false"><input class="y" data-g="y" value="${esc(G.y)}" maxlength="4" inputmode="numeric" placeholder="Tarkka vuosi, +${PT.y} p" aria-label="Tarkka vuosi" autocomplete="off"></div><p class="small" style="margin:8px 0 0">Tallentuu itsestään. Pienet kirjoitusvirheet eivät haittaa.</p></section>`:''}
  ${can&&!st&&(t.tokens>0)?`<div class="row" style="margin-top:14px">${mb({a:'skip'},'Vaihda biisi, 1 merkki'+vt(sk),V.skip[pid]?'on':'')}${mb({a:'buy'},'Osta kortti, 3 merkkiä'+vt(by),V.buy[pid]?'on':'',t.tokens<3?'disabled':'')}</div>`:''}
  ${hostBox(V.has?(ch?mb({a:'force'},'Paljasta heti'):mb({a:'force'},'Lukitse nyt'))+(V.phase==='place'?mb({a:'swap'},'Biisi ei soi, vaihda')+(coop?'':mb({a:'pt'},'Ohita vuoro')):''):'')}`+foot;
 }
@@ -1082,7 +1129,7 @@ const acts={
  home(){stop();save();go('home')},end(){S=null;save();go('home')},
  play:toggle,reveal(){if(S.mode==='game'&&S.phase==='steal')S.teams[S.steal.team].tokens--;reveal()},next,retry(){S.err='';draw()},
  swap(){draw()},skip(){S.teams[S.turn].tokens--;draw()},buy(){S.teams[S.turn].tokens-=3;S.bought=true;reveal()},
- bonus(){S.bonus=!S.bonus;save();render()},unsteal(){S.phase='place';S.steal=null;render()},
+unsteal(){S.phase='place';S.steal=null;render()},
  yr(){document.getElementById('yrbox').hidden=false;document.getElementById('yr').focus()},
  yrok(){const y=+document.getElementById('yr').value;if(y<1900||y>2100)return toast('Tarkista vuosi.');S.cur.y=y;const o=S.all.find(c=>key(c)===key(S.cur));if(o)Object.assign(o,{y,check:false});save();render()},
  addteam(){cfg.teams.push('Joukkue '+(cfg.teams.length+1));saveCfg();home()},
@@ -1094,6 +1141,7 @@ app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dis
  if(d.do)return acts[d.do]();
  if(d.m)return send(JSON.parse(d.m));
  if(d.mode){cfg.mode=d.mode;saveCfg();return go('setup')}
+ if(d.bon){S.bon={...S.bon,[d.bon]:!S.bon?.[d.bon]};save();return render()}
  if(d.set){cfg[d.set]=d.v;saveCfg();home();if(d.v==='spotify'&&tok){if(d.set==='play')acts.devs();else if(!playlists)acts.pls()}return}
  if(d.rm){cfg.teams.splice(+d.rm,1);saveCfg();return home()}
  if(d.slot){if(M)return send({a:'vote',slot:+d.slot});if(S.phase==='steal')S.steal.slot=+d.slot;else S.slot=+d.slot;save();return render()}
@@ -1116,6 +1164,7 @@ function drop(e){if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;d
  if(e.type==='pointerup'&&d.over){const i=+d.over.dataset.slot;if(M)return send({a:'vote',slot:i});if(S.phase==='steal')S.steal.slot=i;else S.slot=i;save();render()}}
 addEventListener('pointerup',drop);addEventListener('pointercancel',drop);
 app.addEventListener('input',e=>{const t=e.target;
+ if(t.dataset.g){G[t.dataset.g]=t.value;store.set('guess',G);clearTimeout(gt);gt=setTimeout(sendG,350);return}
  if(t.dataset.team)cfg.teams[+t.dataset.team]=t.value;
  else if(t.id==='cid')return store.set('cid',t.value.trim());
  else if(t.id==='room'){joinCode=t.value.toUpperCase().trim();return}
