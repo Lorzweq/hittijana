@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hittijana</title>
+<meta name="theme-color" content="#ffd21f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#ffd21f;--ink:#141414;--pink:#d81159;--blue:#1f3fd6;--paper:#fff}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Rubik,system-ui,sans-serif;overflow-x:clip}
+main{max-width:560px;margin:auto;padding:16px 16px 48px}
+h1{font-size:46px;font-weight:900;line-height:1;margin:0}
+h2{font-size:20px;font-weight:900;margin:0 0 10px}
+p{margin:0 0 10px}
+section{background:var(--paper);border-radius:18px;padding:16px;margin-top:14px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:46px;border:0;border-radius:12px;padding:8px 14px;background:#ececec;font-weight:700;cursor:pointer}
+button:disabled{opacity:.4}
+button.main{background:var(--pink);color:#fff;width:100%;min-height:56px;font-size:18px}
+button.on{background:var(--ink);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+input,select,textarea{width:100%;min-height:46px;border:2px solid #bbb;border-radius:12px;padding:8px 12px;background:#fff}
+textarea{min-height:120px}
+label{display:block;font-weight:500;margin:10px 0 4px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1 1 0}
+.team{display:flex;gap:8px;margin-bottom:8px}.team button{flex:none;width:46px;padding:0}
+.small{font-size:14px;color:#444}
+.disc{width:min(62vw,250px);aspect-ratio:1;border-radius:50%;margin:0 auto;display:grid;place-items:center;padding:0;
+ background:radial-gradient(circle,var(--bg) 0 3%,var(--pink) 3.5% 34%,#141414 34.5%),#141414;
+ position:relative;box-shadow:0 0 0 3px #141414}
+.disc::before{content:"";position:absolute;inset:0;border-radius:50%;background:repeating-radial-gradient(circle,transparent 0 5px,#ffffff14 5px 6px);mask:radial-gradient(circle,transparent 35%,#000 36%)}
+.disc::after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 20deg,#fff3 0 25deg,transparent 45deg 180deg,#fff3 200deg,transparent 225deg);mask:radial-gradient(circle,transparent 35%,#000 36%)}
+.spin{animation:s 2s linear infinite}@keyframes s{to{transform:rotate(1turn)}}
+.disc svg{width:44px;position:relative;z-index:1;fill:#fff}
+.disc.lil{width:76px;flex:none;margin:0}.disc.lil svg{width:22px}
+#player{position:sticky;top:8px;z-index:5;background:var(--ink);color:#fff;border-radius:18px;padding:10px;display:flex;gap:12px;align-items:center;margin-top:12px}
+#player b{display:block;font-size:18px;line-height:1.2}#player button.disc{box-shadow:0 0 0 2px #555}
+#player small{font-size:14px;color:#ddd}
+.score{display:flex;gap:6px;overflow-x:auto}
+.score div{flex:1 0 auto;background:#fff8;border-radius:12px;padding:6px 10px;font-size:14px}
+.score .now{background:var(--ink);color:#fff}.score b{display:block;font-size:16px}
+.card{border-radius:12px;padding:8px 12px;color:#fff;display:flex;gap:12px;align-items:center}
+.card b{font-size:24px;font-weight:900;font-variant-numeric:tabular-nums}
+.card span{font-size:14px;line-height:1.25;overflow-wrap:anywhere}
+.slot{display:block;width:100%;background:none;border:2px dashed #999;margin:6px 0;min-height:44px;color:#444;font-weight:500}
+.slot.on{background:var(--pink);border:2px solid var(--pink);color:#fff}
+.slot.their{background:var(--ink);border-color:var(--ink);color:#fff;opacity:1}
+.big{border-radius:18px;color:#fff;text-align:center;padding:22px 14px;margin-top:14px}
+.big b{display:block;font-size:76px;font-weight:900;line-height:1}
+.big strong{display:block;font-size:22px;margin-top:8px;overflow-wrap:anywhere}
+.verdict{font-size:22px;font-weight:900;text-align:center;margin:14px 0 0}
+.mystery{flex:none;margin-left:auto;width:66px;height:76px;min-height:0;padding:0;border-radius:12px;background:var(--pink);color:#fff;font-size:34px;font-weight:900;line-height:1;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
+.mystery i{display:block;font:500 13px/1.2 Rubik,system-ui,sans-serif}
+.slot.on{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;font-weight:900;min-height:56px}
+.slot.over{background:var(--bg);border:3px solid var(--pink);min-height:64px;color:var(--ink);font-weight:700}
+#ghost{position:fixed;left:0;top:0;z-index:20;pointer-events:none;width:180px;height:60px;margin:-72px 0 0 -90px;border-radius:12px;background:var(--pink);color:#fff;font-weight:900;font-size:26px;display:grid;place-items:center;box-shadow:0 8px 20px #0006}
+#toast{position:fixed;left:16px;right:16px;bottom:16px;max-width:528px;margin:auto;background:var(--ink);color:#fff;border-radius:12px;padding:12px 16px;z-index:9}
+code{background:#eee;padding:2px 6px;border-radius:6px;overflow-wrap:anywhere}
+summary{font-weight:700;min-height:44px;display:flex;align-items:center;cursor:pointer}
+ol{padding-left:22px;margin:6px 0}
+a{color:var(--blue)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="toast" role="status" hidden></div>
+<script>
+{
+/* ---------- Valmis pakka: vuosi|artisti|biisi (alkuperäinen julkaisuvuosi) ---------- */
+const FI=`1955|Olavi Virta|Satumaa
+1961|Laila Kinnunen|Valoa ikkunassa
+1964|Katri Helena|Puhelinlangat laulaa
+1966|Irwin Goodman|Ei tippa tapa
+1967|Kirka|Hetki lyö
+1971|Rauli Badding Somerjoki|Fiilaten ja höyläten
+1973|Hector|Lumi teki enkelin eteiseen
+1973|Marion|Tom Tom Tom
+1974|Hurriganes|Get On
+1975|Juice Leskinen|Syksyn sävel
+1976|Fredi|Pump-Pump
+1979|Katri Helena|Katson sineen taivaan
+1980|Juice Leskinen|Viidestoista yö
+1982|Eppu Normaali|Murheellisten laulujen maa
+1983|Yö|Joutsenlaulu
+1984|Dingo|Autiotalo
+1984|Dingo|Levoton tuhkimo
+1984|Dingo|Sinä ja minä
+1985|Eppu Normaali|Vuonna '85
+1985|Eppu Normaali|Kitara, taivas ja tähdet
+1988|Leevi and the Leavings|Pohjois-Karjala
+1988|Kirka|Surun pyyhit silmistäni
+1989|Kikka|Mä haluun viihdyttää
+1990|J. Karjalainen|Missä se Väinö on
+1990|Neljä Ruusua|Juppihippipunkkari
+1990|Raptori|Oi beibi
+1991|Samuli Edelmann|Peggy
+1992|Katri Helena|Anna mulle tähtitaivas
+1993|Kaija Koo|Tuulten viemää
+1993|Kaija Koo|Kuka keksi rakkauden
+1996|Jari Sillanpää|Satulinna
+1997|Don Huonot|Hyvää yötä ja huomenta
+1999|HIM|Join Me in Death
+1999|Bomfunk MC's|Freestyler
+1999|Darude|Sandstorm
+1999|Ultra Bra|Sinä lähdit pois
+1999|Maija Vilkkumaa|Satumaa-tango
+2001|Zen Café|Todella kaunis
+2003|The Rasmus|In the Shadows
+2003|PMMP|Rusketusraidat
+2003|Yö|Rakkaus on lumivalkoinen
+2004|Nightwish|Nemo
+2004|Uniklubi|Rakkautta ja piikkilankaa
+2005|PMMP|Matkalaulu
+2006|Lordi|Hard Rock Hallelujah
+2006|Sunrise Avenue|Fairytale Gone Bad
+2006|Poets of the Fall|Carnival of Rust
+2007|Jenni Vartiainen|Ihmisten edessä
+2007|Anna Abreu|End of Love
+2009|Chisu|Baden-Baden
+2009|Anna Puu|C'est la vie
+2009|PMMP|Heliumpallo
+2010|Jenni Vartiainen|Missä muruseni on
+2010|Laura Närhi|Hetken tie on kevyt
+2011|Haloo Helsinki!|Maailman toisella puolen
+2011|Sunrise Avenue|Hollywood Hills
+2012|Robin|Frontside Ollie
+2012|Kaija Koo|Vapaa
+2013|Cheek|Timantit on ikuisia
+2013|Robin|Boom Kah
+2013|Isac Elliot|New Way Home
+2013|Sanni|Prinsessoja ja astronautteja
+2015|Antti Tuisku|Peto on irti
+2015|Sanni|2080-luvulla
+2016|Vesala|Tequila
+2016|Ellinoora|Elefantin paino
+2017|ALMA|Chasing Highs
+2018|JVG|Ikuinen vappu
+2018|Pyhimys|Kynnet, kynnet
+2020|Erika Vikman|Cicciolina
+2021|Blind Channel|Dark Side
+2022|BESS|Ram pam pam
+2023|Käärijä|Cha Cha Cha
+2024|Windows95man|No Rules!
+2025|Erika Vikman|ICH KOMME`;
+const INT=`1956|Elvis Presley|Hound Dog
+1957|Elvis Presley|Jailhouse Rock
+1957|Jerry Lee Lewis|Great Balls of Fire
+1958|Chuck Berry|Johnny B. Goode
+1961|Ben E. King|Stand by Me
+1963|The Beatles|She Loves You
+1963|Johnny Cash|Ring of Fire
+1964|The Animals|The House of the Rising Sun
+1964|Roy Orbison|Oh, Pretty Woman
+1965|The Rolling Stones|(I Can't Get No) Satisfaction
+1965|The Beatles|Yesterday
+1965|James Brown|I Got You (I Feel Good)
+1966|The Beach Boys|Good Vibrations
+1966|The Rolling Stones|Paint It, Black
+1966|Nancy Sinatra|These Boots Are Made for Walkin'
+1967|Aretha Franklin|Respect
+1967|Van Morrison|Brown Eyed Girl
+1967|The Doors|Light My Fire
+1968|The Beatles|Hey Jude
+1968|Steppenwolf|Born to Be Wild
+1969|Creedence Clearwater Revival|Bad Moon Rising
+1969|Frank Sinatra|My Way
+1969|Neil Diamond|Sweet Caroline
+1970|Black Sabbath|Paranoid
+1970|Simon & Garfunkel|Bridge Over Troubled Water
+1971|John Lennon|Imagine
+1971|Led Zeppelin|Stairway to Heaven
+1971|John Denver|Take Me Home, Country Roads
+1972|Deep Purple|Smoke on the Water
+1972|Elton John|Rocket Man
+1973|Dolly Parton|Jolene
+1974|ABBA|Waterloo
+1974|Lynyrd Skynyrd|Sweet Home Alabama
+1975|Queen|Bohemian Rhapsody
+1975|ABBA|Mamma Mia
+1976|Eagles|Hotel California
+1976|ABBA|Dancing Queen
+1976|Boston|More Than a Feeling
+1977|Bee Gees|Stayin' Alive
+1977|Queen|We Will Rock You
+1977|David Bowie|Heroes
+1978|Boney M.|Rasputin
+1978|Village People|Y.M.C.A.
+1978|Gloria Gaynor|I Will Survive
+1978|Toto|Hold the Line
+1979|AC/DC|Highway to Hell
+1979|Pink Floyd|Another Brick in the Wall, Pt. 2
+1979|The Buggles|Video Killed the Radio Star
+1980|AC/DC|Back in Black
+1980|Blondie|Call Me
+1981|Journey|Don't Stop Believin'
+1981|Soft Cell|Tainted Love
+1981|Foreigner|Urgent
+1982|Survivor|Eye of the Tiger
+1982|Toto|Africa
+1982|Michael Jackson|Billie Jean
+1983|Eurythmics|Sweet Dreams (Are Made of This)
+1983|Cyndi Lauper|Girls Just Want to Have Fun
+1983|Bonnie Tyler|Total Eclipse of the Heart
+1983|The Police|Every Breath You Take
+1984|Van Halen|Jump
+1984|Prince|Purple Rain
+1984|Alphaville|Forever Young
+1984|Wham!|Wake Me Up Before You Go-Go
+1984|Bruce Springsteen|Born in the U.S.A.
+1984|Kenny Loggins|Footloose
+1985|Tears for Fears|Everybody Wants to Rule the World
+1986|Europe|The Final Countdown
+1986|Bon Jovi|Livin' on a Prayer
+1986|Modern Talking|Brother Louie
+1987|Rick Astley|Never Gonna Give You Up
+1987|Guns N' Roses|Sweet Child O' Mine
+1987|Whitney Houston|I Wanna Dance with Somebody (Who Loves Me)
+1987|George Michael|Faith
+1988|Bobby McFerrin|Don't Worry Be Happy
+1988|Tracy Chapman|Fast Car
+1989|Roxette|The Look
+1989|Madonna|Like a Prayer
+1990|MC Hammer|U Can't Touch This
+1990|Vanilla Ice|Ice Ice Baby
+1990|Sinéad O'Connor|Nothing Compares 2 U
+1990|Scorpions|Wind of Change
+1991|Nirvana|Smells Like Teen Spirit
+1991|R.E.M.|Losing My Religion
+1991|Metallica|Enter Sandman
+1992|Whitney Houston|I Will Always Love You
+1992|Snap!|Rhythm Is a Dancer
+1992|Ace of Base|All That She Wants
+1993|Haddaway|What Is Love
+1993|2 Unlimited|No Limit
+1993|Radiohead|Creep
+1994|The Cranberries|Zombie
+1994|Green Day|Basket Case
+1994|Mariah Carey|All I Want for Christmas Is You
+1994|Rednex|Cotton Eye Joe
+1995|Coolio|Gangsta's Paradise
+1995|Oasis|Wonderwall
+1995|Scatman John|Scatman's World
+1996|Spice Girls|Wannabe
+1996|The Prodigy|Firestarter
+1996|Fugees|Killing Me Softly With His Song
+1997|Aqua|Barbie Girl
+1997|Backstreet Boys|Everybody (Backstreet's Back)
+1997|Chumbawamba|Tubthumping
+1997|Natalie Imbruglia|Torn
+1997|The Verve|Bitter Sweet Symphony
+1998|Cher|Believe
+1998|Britney Spears|...Baby One More Time
+1998|Eiffel 65|Blue (Da Ba Dee)
+1998|The Offspring|Pretty Fly (For a White Guy)
+1999|Backstreet Boys|I Want It That Way
+1999|Red Hot Chili Peppers|Californication
+1999|Vengaboys|We Like to Party! (The Vengabus)
+1999|Lou Bega|Mambo No. 5
+1999|Smash Mouth|All Star
+2000|Bon Jovi|It's My Life
+2000|Linkin Park|In the End
+2000|Eminem|Stan
+2000|*NSYNC|Bye Bye Bye
+2001|Kylie Minogue|Can't Get You Out of My Head
+2001|System of a Down|Chop Suey!
+2001|Shakira|Whenever, Wherever
+2002|Eminem|Lose Yourself
+2002|Las Ketchup|The Ketchup Song (Aserejé)
+2002|Avril Lavigne|Complicated
+2002|Nickelback|How You Remind Me
+2003|Outkast|Hey Ya!
+2003|Beyoncé|Crazy in Love
+2003|The White Stripes|Seven Nation Army
+2003|Evanescence|Bring Me to Life
+2003|O-Zone|Dragostea Din Tei
+2003|The Killers|Mr. Brightside
+2004|Green Day|Boulevard of Broken Dreams
+2004|Usher|Yeah!
+2005|James Blunt|You're Beautiful
+2005|Gorillaz|Feel Good Inc.
+2005|The Pussycat Dolls|Don't Cha
+2006|Gnarls Barkley|Crazy
+2006|Shakira|Hips Don't Lie
+2006|Amy Winehouse|Rehab
+2006|My Chemical Romance|Welcome to the Black Parade
+2007|Rihanna|Umbrella
+2007|Basshunter|Now You're Gone
+2008|Coldplay|Viva la Vida
+2008|Lady Gaga|Poker Face
+2008|Katy Perry|I Kissed a Girl
+2008|Beyoncé|Single Ladies (Put a Ring on It)
+2008|Kings of Leon|Sex on Fire
+2009|The Black Eyed Peas|I Gotta Feeling
+2009|Lady Gaga|Bad Romance
+2009|Alexander Rybak|Fairytale
+2009|Ke$ha|TiK ToK
+2010|Adele|Rolling in the Deep
+2010|Bruno Mars|Just the Way You Are
+2010|Shakira|Waka Waka (This Time for Africa)
+2010|Katy Perry|Firework
+2011|LMFAO|Party Rock Anthem
+2011|Gotye|Somebody That I Used to Know
+2011|Avicii|Levels
+2011|Foster the People|Pumped Up Kicks
+2011|Carly Rae Jepsen|Call Me Maybe
+2012|PSY|Gangnam Style
+2012|Loreen|Euphoria
+2012|Macklemore & Ryan Lewis|Thrift Shop
+2012|Imagine Dragons|Radioactive
+2013|Avicii|Wake Me Up
+2013|Daft Punk|Get Lucky
+2013|Miley Cyrus|Wrecking Ball
+2013|Pharrell Williams|Happy
+2013|Lorde|Royals
+2013|Ylvis|The Fox (What Does the Fox Say?)
+2014|Mark Ronson|Uptown Funk
+2014|Taylor Swift|Shake It Off
+2014|Hozier|Take Me to Church
+2013|Vance Joy|Riptide
+2015|Adele|Hello
+2015|Justin Bieber|Sorry
+2015|Major Lazer|Lean On
+2015|Måns Zelmerlöw|Heroes
+2016|Drake|One Dance
+2016|The Chainsmokers|Closer
+2016|The Weeknd|Starboy
+2017|Ed Sheeran|Shape of You
+2017|Luis Fonsi|Despacito
+2017|Dua Lipa|New Rules
+2017|Portugal. The Man|Feel It Still
+2018|Lady Gaga|Shallow
+2018|Netta|Toy
+2018|Ariana Grande|thank u, next
+2019|Billie Eilish|bad guy
+2019|Tones and I|Dance Monkey
+2019|The Weeknd|Blinding Lights
+2019|Harry Styles|Watermelon Sugar
+2020|Dua Lipa|Levitating
+2020|BTS|Dynamite
+2021|Måneskin|ZITTI E BUONI
+2021|Olivia Rodrigo|good 4 u
+2021|Lil Nas X|MONTERO (Call Me By Your Name)
+2021|Adele|Easy On Me
+2022|Harry Styles|As It Was
+2022|Taylor Swift|Anti-Hero
+2023|Miley Cyrus|Flowers
+2023|Loreen|Tattoo
+2023|Dua Lipa|Houdini
+2024|Billie Eilish|BIRDS OF A FEATHER
+2024|Sabrina Carpenter|Espresso
+2024|Chappell Roan|Good Luck, Babe!
+2024|ROSÉ|APT.
+2024|Shaboozey|A Bar Song (Tipsy)
+2025|Alex Warren|Ordinary
+2025|HUNTR/X|Golden`;
+const parse=(s,g)=>s.split('\n').map(l=>{const[y,a,t]=l.split('|');return{y:+y,a,t,g}});
+const BUILTIN=[...parse(FI,'fi'),...parse(INT,'int')];
+
+/* ---------- Apurit ---------- */
+const app=document.getElementById('app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const store={get(k,d){try{return JSON.parse(localStorage.getItem('hj_'+k))??d}catch{return d}},
+ set(k,v){try{localStorage.setItem('hj_'+k,JSON.stringify(v))}catch{}},del(k){try{localStorage.removeItem('hj_'+k)}catch{}}};
+let tt;const toastEl=document.getElementById('toast');
+const toast=m=>{toastEl.textContent=m;toastEl.hidden=false;clearTimeout(tt);tt=setTimeout(()=>toastEl.hidden=true,5000)};
+const shuffle=a=>{a=[...a];for(let i=a.length;i>1;){const j=Math.floor(Math.random()*i--);[a[i],a[j]]=[a[j],a[i]]}return a};
+const clean=t=>t.replace(/\s+[-–]\s+.*(remaster|version|edit|mix|live|mono|stereo|single|from ).*$/i,'').replace(/\s*[([](feat|ft|with|remaster|\d{4} rem|live|from |radio|single)[^)\]]*[)\]]/gi,'').trim();
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[([].*?[)\]]/g,' ').replace(/&|\band\b/g,' ').replace(/\$/g,'s').replace(/[^\p{L}\p{N}]+/gu,'');
+const same=(x,y)=>{const a=norm(clean(x))||x.toLowerCase(),b=norm(clean(y))||y.toLowerCase();return a===b||(Math.min(a.length,b.length)>3&&(a.startsWith(b)||b.startsWith(a)))};
+const sameArtist=(x,y)=>{const a=norm(x),b=norm(y);return!!a&&!!b&&(a.includes(b)||b.includes(a))};
+const wait=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(Error('aikakatkaisu')),ms))]);
+let jn=0;
+const jsonp=url=>new Promise((ok,no)=>{const n='hjcb'+(++jn),s=document.createElement('script');
+ const end=()=>{clearTimeout(t);s.remove();window[n]=()=>{}};
+ const t=setTimeout(()=>{end();no(Error('aikakatkaisu'))},8000);
+ window[n]=d=>{end();ok(d)};s.onerror=()=>{end();no(Error('verkko'))};
+ s.src=url+'&callback='+n;document.head.append(s)});
+const decade=y=>['#7a3b12','#a33a00','#00695c','#b3123f','#5b2a9d','#1f3fd6','#006b8f','#a0156f','#2a6b1d'][Math.min(8,Math.max(0,Math.floor(y/10)-195))];
+
+/* ---------- Spotify (PKCE, ei palvelinta) ---------- */
+const REDIR=location.origin+location.pathname;
+const canSpotify=!!(window.crypto&&crypto.subtle)&&location.protocol.startsWith('http');
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+let tok=store.get('tok',null),devices=[],playlists=null;
+async function login(){
+ const id=store.get('cid','');if(!/^[0-9a-f]{32}$/i.test(id))return toast('Client ID on 32 merkkiä pitkä. Tarkista se.');
+ const v=b64(crypto.getRandomValues(new Uint8Array(48))),st=b64(crypto.getRandomValues(new Uint8Array(12)));
+ store.set('pkce',{v,st});
+ const c=b64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)));
+ location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({client_id:id,response_type:'code',redirect_uri:REDIR,code_challenge_method:'S256',code_challenge:c,state:st,
+  scope:'playlist-read-private playlist-read-collaborative user-read-playback-state user-modify-playback-state'});
+}
+async function token(body){
+ const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:store.get('cid',''),...body})});
+ const d=await r.json();if(!r.ok)throw Error(d.error_description||'Kirjautuminen epäonnistui');
+ tok={a:d.access_token,r:d.refresh_token||tok?.r,e:Date.now()+(d.expires_in-60)*1000};store.set('tok',tok);
+}
+async function api(path,opt={},retry=true){
+ if(!tok)throw Error('Kirjaudu ensin Spotifyyn');
+ if(Date.now()>tok.e)try{await token({grant_type:'refresh_token',refresh_token:tok.r})}catch(e){tok=null;store.del('tok');throw Error('Spotify-kirjautuminen vanheni, kirjaudu uudelleen')}
+ const r=await fetch('https://api.spotify.com/v1'+path,{...opt,headers:{Authorization:'Bearer '+tok.a,...(opt.body?{'Content-Type':'application/json'}:{})}});
+ if(r.status===401&&retry){tok.e=0;return api(path,opt,false)}
+ if(r.status===429)throw Error('Spotify pyytää odottamaan hetken');
+ const x=await r.text();let d=null;try{d=x?JSON.parse(x):null}catch{}
+ if(!r.ok){const e=Error(d?.error?.message||'Spotify-virhe '+r.status);e.status=r.status;throw e}
+ return d;
+}
+async function getPlaylist(id){
+ const out=[];let off=0,total=1,seg='items';
+ while(off<total&&off<1000){
+  let d;try{d=await api(`/playlists/${id}/${seg}?limit=50&offset=${off}`)}
+  catch(e){if(seg==='items'&&!off&&(e.status===404||e.status===403)){seg='tracks';continue}throw e}
+  total=d.total;off+=50;
+  for(const i of d.items||[]){const t=i.item||i.track;
+   if(t&&t.type!=='episode'&&t.uri&&!t.is_local&&t.artists?.length)out.push({a:t.artists.map(x=>x.name).join(', '),a1:t.artists[0].name,t:clean(t.name),y:parseInt(t.album?.release_date)||null,uri:t.uri,check:true})}
+ }
+ return out;
+}
+async function loadDevices(){devices=(await api('/me/player/devices')).devices.filter(d=>d.id&&!d.is_restricted);
+ if(!devices.some(d=>d.id===cfg.dev))cfg.dev=(devices.find(d=>d.is_active)||devices[0])?.id||'';saveCfg()}
+
+/* ---------- Biisin valmistelu: ääni ja vuosi ---------- */
+async function preview(c){
+ const q=c.a1||c.a,pick=(l,A,T,P)=>{const ok=l.filter(x=>x[P]&&sameArtist(x[A]?.name||x[A],q)&&same(x[T],c.t));
+  return(ok.find(x=>!/live|remix|karaoke|cover|sped|slowed/i.test(x[T]))||ok[0])?.[P]};
+ try{const d=await jsonp('https://itunes.apple.com/search?media=music&entity=song&country=fi&limit=15&term='+encodeURIComponent(q+' '+c.t));
+  const u=pick(d.results||[],'artistName','trackName','previewUrl');if(u)return u}catch{}
+ try{const d=await jsonp('https://api.deezer.com/search?output=jsonp&limit=15&q='+encodeURIComponent(q+' '+c.t));
+  return pick(d.data||[],'artist','title','preview')||null}catch{}
+ return null;
+}
+async function fixYear(c){
+ if(!c.check)return;
+ try{const q=`recording:"${c.t.replace(/["\\]/g,'')}" AND artist:"${(c.a1||c.a).replace(/["\\]/g,'')}"`;
+  const get=()=>wait(fetch('https://musicbrainz.org/ws/2/recording?fmt=json&limit=50&query='+encodeURIComponent(q)),6000);
+  let r=await get().catch(()=>null);if(!r?.ok){await new Promise(k=>setTimeout(k,1500));r=await get()}if(!r.ok)return;
+  const d=await r.json();
+  const ys=(d.recordings||[]).filter(x=>x.score>=80&&same(x.title,c.t)&&sameArtist(x['artist-credit']?.[0]?.name||'',c.a1||c.a)).map(x=>parseInt(x['first-release-date'])).filter(y=>y>1900);
+  if(ys.length){const m=Math.min(...ys);if(!c.y||m<c.y)c.y=m}
+  c.check=false;
+ }catch{}
+}
+const ready=new Map(),key=c=>c.a+'|'+c.t;
+function prep(c){const k=key(c);if(!ready.has(k))ready.set(k,(async()=>{
+  const yr=fixYear(c);let src=null;
+  if(cfg.play==='spotify'){src=c.uri;
+   if(!src){const d=await api('/search?type=track&limit=10&q='+encodeURIComponent(`${c.a1||c.a} ${c.t}`));
+    src=(d.tracks?.items||[]).find(x=>x&&same(x.name,c.t)&&x.artists.some(y=>sameArtist(y.name,c.a1||c.a)))?.uri}
+  }else src=await preview(c);
+  await yr;return src&&c.y?src:null;
+ })().catch(e=>{ready.delete(k);throw e}));return ready.get(k)}
+
+/* ---------- Toisto ---------- */
+const audio=new Audio();audio.preload='auto';let playing=false,starting=false;
+const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+const unlock=()=>{if(cfg.play==='preview'&&!audio.src){audio.src=SILENT;audio.play().catch(()=>{})}};
+audio.onended=audio.onpause=()=>{if(cfg.play==='preview')setPlaying(false)};
+audio.onplay=()=>{if(audio.src!==SILENT)setPlaying(true)};
+function setPlaying(p){playing=p;const d=document.getElementById('disc');if(d){d.classList.toggle('spin',p);d.innerHTML=icon();d.setAttribute('aria-label',p?'Tauko':'Soita')}}
+const icon=()=>playing?'<svg viewBox="0 0 24 24"><path d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg>':'<svg viewBox="0 0 24 24"><path d="M6 3l15 9-15 9z"/></svg>';
+let curSrc=null,started=false,wl;
+async function toggle(){
+ if(!curSrc||starting)return;starting=true;
+ try{navigator.wakeLock?.request('screen').then(w=>wl=w).catch(()=>{})
+ if(cfg.play==='preview'){
+  if(playing)audio.pause();else{if(audio.src!==curSrc)audio.src=curSrc;
+   if('mediaSession'in navigator&&window.MediaMetadata)navigator.mediaSession.metadata=new MediaMetadata({title:'Mikä biisi?',artist:'Hittijana'});
+   try{await audio.play()}catch(e){if(e.name==='AbortError')throw e;
+    ready.delete(key(S.cur));const u=await prep(S.cur);if(!u)throw e;curSrc=u;audio.src=u;await audio.play()}}
+ }else{
+  const q=cfg.dev?'?device_id='+encodeURIComponent(cfg.dev):'';
+  if(playing){await api('/me/player/pause'+q,{method:'PUT'});setPlaying(false)}
+  else{await api('/me/player/play'+q,{method:'PUT',body:started?undefined:JSON.stringify({uris:[curSrc]})});started=true;setPlaying(true)}
+ }}catch(e){
+  if(cfg.play==='spotify')toast(e.status===404?'Spotify-laite ei vastaa. Avaa Spotify, soita sekunti jotain ja valitse laite uudelleen.':e.message);
+  else if(e.name!=='AbortError')toast('Näyte ei soinut. Kokeile uudelleen tai vaihda biisi.')}
+ starting=false;
+}
+function stop(){if(cfg.play==='preview')audio.pause();else if(playing){api('/me/player/pause',{method:'PUT'}).catch(()=>{})}setPlaying(false)}
+
+/* ---------- Pelitila ---------- */
+const cfg={mode:'game',src:'builtin',play:'preview',group:'all',from:1950,to:2026,teams:['Joukkue 1','Joukkue 2'],target:10,own:'',pl:'',dev:'',...store.get('cfg',{})};
+const saveCfg=()=>store.set('cfg',cfg);
+let S=store.get('game',null),busy='';
+const save=()=>S?store.set('game',S):store.del('game');
+const teamCards=()=>new Set((S.teams||[]).flatMap(t=>t.cards.map(key)));
+const nextCard=()=>{if(!S.deck.length){const u=teamCards();S.deck=shuffle(S.all.filter(c=>!u.has(key(c))));S.round=(S.round||1)+1;if(S.deck.length)toast('Pakka loppui, sekoitin sen uudelleen.')}return S.deck.pop()};
+const fits=(cards,i,y)=>(!i||cards[i-1].y<=y)&&(i===cards.length||y<=cards[i].y);
+function insert(t,c){const i=t.cards.findIndex(x=>x.y>c.y);t.cards.splice(i<0?t.cards.length:i,0,{a:c.a,t:c.t,y:c.y})}
+
+async function start(){
+ unlock();const err=m=>{busy='';home();toast(m)};
+ busy='Sekoitetaan pakkaa…';home();
+ let all;
+ try{
+  if(cfg.src==='builtin')all=BUILTIN.filter(c=>(cfg.group==='all'||c.g===cfg.group)&&c.y>=cfg.from&&c.y<=cfg.to).map(c=>({...c}));
+  else if(cfg.src==='own')all=cfg.own.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const p=l.split(/\s+[-–]\s+|;|\t/).map(x=>x.trim());let y=null;
+    if(p.length>2&&/^\d{4}$/.test(p.at(-1)))y=+p.pop();return p.length>1?{a:p[0],t:p.slice(1).join(' - '),y,check:!y}:null}).filter(Boolean);
+  else{const id=(cfg.pl.match(/playlist[/:]([A-Za-z0-9]+)/)||cfg.pl.match(/^([A-Za-z0-9]{22})$/)||[])[1];
+   if(!id)return err('Valitse soittolista tai liitä sen linkki.');all=await getPlaylist(id)}
+ }catch(e){return err(e.status===403||e.status===404?'Spotify ei anna lukea tätä listaa. Kopioi biisit omalle listallesi ja käytä sitä.':e.message)}
+ all=[...new Map(all.map(c=>[key(c),c])).values()];
+ const need=cfg.mode==='game'?cfg.teams.length+5:1;
+ if(all.length<need)return err(`Biisejä löytyi vain ${all.length}. Tarvitaan vähintään ${need}.`);
+ ready.clear();
+ S={mode:cfg.mode,play:cfg.play,target:cfg.target,all,deck:shuffle(all),turn:0,phase:'place',n:0,
+  teams:cfg.mode==='game'?cfg.teams.map((n,i)=>({name:n.trim()||'Joukkue '+(i+1),tokens:2,cards:[]})):[]};
+ for(const t of S.teams){let c,k=0;do{c=nextCard();if(c)await fixYear(c)}while(c&&!c.y&&++k<20);if(!c?.y){S=null;return err('Biiseille ei löytynyt vuosia. Lisää vuodet listaan.')}insert(t,c)}
+ busy='';await draw();
+}
+let drawId=0;
+async function draw(){
+ const me=++drawId;stop();curSrc=null;started=false;
+ Object.assign(S,{phase:'place',cur:null,slot:null,steal:null,bonus:false,bought:false});render();
+ for(let i=0;i<12;i++){
+  const c=nextCard();if(!c)break;
+  let src;try{src=await prep(c)}catch(e){if(me!==drawId)return;if(cfg.play==='spotify'){S.deck.push(c);S.err=e.message;render();return}}
+  if(me!==drawId||!S)return;
+  if(src){S.cur=c;S.err='';S.n++;curSrc=src;if(cfg.play==='preview'){audio.src=src}save();render();
+   const nx=S.deck.at(-1);if(nx)setTimeout(()=>prep(nx).catch(()=>{}),1200);return}
+ }
+ S.err='Soitettavia biisejä ei löytynyt. Tarkista nettiyhteys.';render();
+}
+const isRight=()=>S.bought||fits(S.teams[S.turn].cards,S.slot,S.cur.y);
+const stealRight=()=>S.steal&&!isRight()&&fits(S.teams[S.turn].cards,S.steal.slot,S.cur.y);
+function reveal(){S.phase='reveal';save();render();scrollTo(0,0)}
+function next(){
+ if(S.mode==='game'){const t=S.teams[S.turn];let w=null;
+  if(isRight())w=t;else if(stealRight())w=S.teams[S.steal.team];
+  if(w)insert(w,S.cur);if(S.bonus)t.tokens=Math.min(5,t.tokens+1);
+  if(w&&w.cards.length>=S.target){stop();S.phase='win';S.winner=S.teams.indexOf(w);save();return render()}
+  S.turn=(S.turn+1)%S.teams.length}
+ scrollTo(0,0);draw();
+}
+
+/* ---------- Näkymät ---------- */
+const opt=(v,l,c)=>`<option value="${esc(v)}"${String(v)===String(c)?' selected':''}>${esc(l)}</option>`;
+const seg=(k,o)=>`<div class="row" role="group">${o.map(([v,l])=>`<button data-set="${k}" data-v="${v}" class="${cfg[k]===v?'on':''}" aria-pressed="${cfg[k]===v}">${l}</button>`).join('')}</div>`;
+const years=[1950,1960,1970,1980,1990,2000,2010,2020];
+function home(){
+ const sp=cfg.src==='spotify'||cfg.play==='spotify';
+ app.innerHTML=`<h1>Hittijana</h1><p style="margin:8px 0 16px;font-weight:500">Kuuntele biisi ja sijoita se oikeaan kohtaan aikajanaa.</p>
+ <div class="disc" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 4l11-2v13.500a3.500 3 0 1 1-2-2.700V6.500l-7 1.300v10a3.500 3 0 1 1-2-2.700z"/></svg></div>
+ ${S?`<section><h2>Peli kesken</h2><button class="main" data-do="resume">Jatka peliä</button></section>`:''}
+ <section><h2>Pelitapa</h2>${seg('mode',[['game','Koko peli'],['cards','Vain lisäkortit']])}
+ <p class="small" style="margin-top:8px">${cfg.mode==='game'?'Puhelin pitää aikajanat ja pisteet. Kierrättäkää puhelinta.':'Puhelin arpoo biisin ja paljastaa vuoden. Jatkakaa omalla lautapelillä.'}</p>
+ ${cfg.mode==='game'?`${cfg.teams.map((t,i)=>`<div class="team"><input data-team="${i}" value="${esc(t)}" maxlength="20" aria-label="Joukkueen ${i+1} nimi">${cfg.teams.length>1?`<button data-rm="${i}" aria-label="Poista joukkue ${i+1}">✕</button>`:''}</div>`).join('')}
+ <div class="row">${cfg.teams.length<8?'<button data-do="addteam">Lisää joukkue</button>':''}<select id="target" aria-label="Voittoon tarvittavat kortit">${[5,7,10,15].map(n=>opt(n,n+' korttia',cfg.target)).join('')}</select></div>`:''}</section>
+ <section><h2>Biisit</h2>${seg('src',[['builtin','Arvonta'],['spotify','Spotify-lista'],['own','Oma lista']])}
+ ${cfg.src==='builtin'?`<label>Musiikki</label>${seg('group',[['all','Kaikki'],['fi','Suomi'],['int','Ulkomaat']])}
+  <label>Vuosikymmenet</label><div class="row"><select id="from" aria-label="Alkaen">${years.map(y=>opt(y,y+'-luvulta',cfg.from)).join('')}</select><select id="to" aria-label="Päättyen">${years.map(y=>opt(y===2020?2026:y+9,y+'-luvulle',cfg.to)).join('')}</select></div>`:''}
+ ${cfg.src==='own'?`<label for="own">Yksi biisi riville: Artisti - Biisi - Vuosi</label><textarea id="own" placeholder="Dingo - Autiotalo - 1984">${esc(cfg.own)}</textarea><p class="small">Vuoden voi jättää pois, silloin se haetaan MusicBrainzista.</p>`:''}
+ ${cfg.src==='spotify'&&tok?`${playlists?`<label for="plsel">Omat listat</label><select id="plsel"><option value="">Valitse…</option>${playlists.map(p=>opt('spotify:playlist:'+p.id,p.name,cfg.pl)).join('')}</select>`:'<p><button data-do="pls">Hae omat listani</button></p>'}
+  <label for="pl">Tai liitä listan linkki</label><input id="pl" value="${esc(cfg.pl)}" placeholder="https://open.spotify.com/playlist/…">`:''}</section>
+ <section><h2>Ääni</h2>${seg('play',[['preview','30 s näyte'],['spotify','Spotify, koko biisi']])}
+ <p class="small" style="margin-top:8px">${cfg.play==='preview'?'Soi tästä puhelimesta. Ei vaadi tiliä.':'Vaatii Premiumin. Soita kaiuttimesta tai toisesta laitteesta: soittavan laitteen Spotify näyttää biisin nimen.'}</p>
+ ${cfg.play==='spotify'&&tok?`<div class="row"><select id="dev" aria-label="Soittolaite">${devices.length?devices.map(d=>opt(d.id,d.name,cfg.dev)).join(''):'<option value="">Ei laitteita</option>'}</select><button data-do="devs">Päivitä laitteet</button></div><p class="small" style="margin-top:8px">Jos laite puuttuu, avaa sillä Spotify ja soita hetki jotain.</p>`:''}</section>
+ ${sp?`<section><h2>Spotify-yhteys</h2>${!canSpotify?'<p>Kirjautuminen toimii vasta, kun sivu on julkaistu https-osoitteessa, esimerkiksi GitHub Pagesissa.</p>':tok?'<p>Yhdistetty.</p><button data-do="logout">Kirjaudu ulos</button>':`<ol class="small"><li>Avaa <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Spotifyn kehittäjäsivu</a> ja luo sovellus (Web API).</li><li>Lisää Redirect URI: <code>${esc(REDIR)}</code></li><li>Kopioi Client ID tähän. Client secretiä ei tarvita.</li></ol><input id="cid" value="${esc(store.get('cid',''))}" placeholder="Client ID" aria-label="Client ID" autocomplete="off"><button class="main" style="margin-top:8px" data-do="login">Kirjaudu Spotifyyn</button>`}</section>`:''}
+ <button class="main" style="margin-top:16px" data-do="start"${busy||(sp&&!tok)?' disabled':''}>${busy||(sp&&!tok?'Yhdistä ensin Spotify':S?'Aloita uusi peli':'Aloita peli')}</button>
+ ${cfg.mode==='game'?`<section><details><summary>Säännöt</summary><ol><li>Jokainen joukkue saa yhden aloituskortin ja 2 merkkiä.</li><li>Kuunnelkaa biisi ja raahatkaa kortti oikeaan väliin omalla aikajanalla. Paikkaa voi myös napauttaa.</li><li>Muut voivat haastaa yhdellä merkillä ja ehdottaa toista paikkaa. Jos te olitte väärässä ja haastaja oikeassa, kortti menee haastajalle.</li><li>Artistin ja biisin nimeämisestä saa merkin. Merkkejä voi olla enintään 5.</li><li>Yhdellä merkillä voi vaihtaa biisin, kolmella ostaa kortin suoraan.</li></ol></details></section>`:''}`;
+}
+const cardHtml=c=>`<div class="card" style="background:${decade(c.y)}"><b>${c.y}</b><span>${esc(c.t)}<br>${esc(c.a)}</span></div>`;
+const player=big=>`<button id="disc" data-do="play" class="disc ${big?'':'lil'} ${playing?'spin':''}" aria-label="${playing?'Tauko':'Soita'}"${S.cur?'':' disabled'}>${icon()}</button>`;
+function render(){
+ if(!S)return home();
+ const top=`<div class="row" style="align-items:center;margin-bottom:10px"><b style="font-size:22px;font-weight:900">Hittijana</b><button data-do="home" style="flex:none">Valikko</button></div>`;
+ const failed=S.err&&!S.cur?`<section><p>${esc(S.err)}</p><button class="main" data-do="retry">Yritä uudelleen</button></section>`:'';
+ if(S.mode==='cards'){
+  app.innerHTML=top+(S.phase==='reveal'?revealCard()+`<button class="main" style="margin-top:14px" data-do="next">Seuraava biisi</button>`:
+  `<div style="margin:28px 0">${player(true)}</div>${failed||`<p style="text-align:center;font-weight:700;font-size:20px">${S.cur?'Biisi '+S.n:'Haetaan biisiä…'}</p><button class="main" data-do="reveal"${S.cur?'':' disabled'}>Paljasta</button><button style="width:100%;margin-top:8px" data-do="swap"${S.cur?'':' disabled'}>Vaihda biisi</button>`}`);return}
+ const t=S.teams[S.turn],score=`<div class="score">${S.teams.map((x,i)=>`<div class="${i===S.turn?'now':''}"><b>${esc(x.name)}</b>${x.cards.length}/${S.target} korttia, ${x.tokens} merkkiä</div>`).join('')}</div>`;
+ if(S.phase==='win'){const w=S.teams[S.winner];
+  app.innerHTML=top+`<section style="text-align:center;background:var(--pink);color:#fff"><p style="font-size:20px;margin:0">Voittaja</p><h1>${esc(w.name)}</h1></section><section>${w.cards.map(c=>`<div style="margin:6px 0">${cardHtml(c)}</div>`).join('')}</section><button class="main" style="margin-top:14px" data-do="end">Uusi peli</button>`;return}
+ if(S.phase==='reveal'){const ok=isRight(),st=stealRight();
+  app.innerHTML=top+score+`<p class="verdict" role="status">${S.bought?`${esc(t.name)} osti kortin`:ok?`Oikein! Kortti: ${esc(t.name)}`:st?`Väärin! Kortin vie ${esc(S.teams[S.steal.team].name)}`:'Väärin, kortti menee pois'}</p>${revealCard()}
+  ${S.bought?'':`<button style="width:100%;margin-top:14px;background:#fff" class="${S.bonus?'on':''}" data-do="bonus" aria-pressed="${S.bonus}">${S.bonus?'✓ ':''}${esc(t.name)} tiesi artistin ja biisin: +1 merkki</button>`}
+  <button class="main" style="margin-top:10px" data-do="next">Seuraava vuoro</button>`;
+  if(S.bonus){const b=app.querySelector('[data-do=bonus]');b.style.background='var(--ink)'}return}
+ const stealing=S.phase==='steal',who=stealing?S.teams[S.steal.team]:t,sl=stealing?S.steal.slot:S.slot;
+ const slot=i=>{const mine=stealing&&i===S.slot,on=sl===i;return`<button class="slot ${mine?'their':on?'on':''}" data-slot="${i}" ${mine||!S.cur?'disabled':''} aria-pressed="${on}">${mine?esc(t.name)+' valitsi tämän':on?'? Biisi on tässä':t.cards.length===0?'Tähän':i===0?'Ennen vuotta '+t.cards[0].y:i===t.cards.length?'Vuoden '+t.cards[i-1].y+' jälkeen':'Tähän väliin'}</button>`};
+ const can=S.teams.map((x,i)=>i!==S.turn&&x.tokens>0?i:-1).filter(i=>i>=0);
+ app.innerHTML=top+score+`<div id="player">${player(false)}<div><b>${stealing?esc(who.name)+' haastaa':esc(t.name)+', teidän vuoronne'}</b><small>${S.cur?(stealing?'Raahatkaa kortti toiseen paikkaan':'Raahatkaa kortti aikajanalle'):'Haetaan biisiä…'}</small></div>${S.cur?'<button class="mystery" data-drag aria-label="Raahaa biisikortti aikajanalle">?<i>Raahaa</i></button>':''}</div>
+ ${failed}<section>${slot(0)}${t.cards.map((c,i)=>cardHtml(c)+slot(i+1)).join('')}</section>
+ <button class="main" style="margin-top:14px" data-do="reveal"${sl==null||!S.cur?' disabled':''}>Lukitse ja paljasta</button>
+ ${stealing?'<button style="width:100%;margin-top:8px" data-do="unsteal">Peru haaste</button>':`
+ ${S.slot!=null&&can.length?`<p style="margin:14px 0 6px;font-weight:700">Haastaako joku? (1 merkki)</p><div class="row">${can.map(i=>`<button data-steal="${i}" style="flex:1 1 40%">${esc(S.teams[i].name)}</button>`).join('')}</div>`:''}
+ <div class="row" style="margin-top:14px"><button data-do="skip"${t.tokens<1||!S.cur?' disabled':''}>Vaihda biisi (1 merkki)</button><button data-do="buy"${t.tokens<3||!S.cur?' disabled':''}>Osta kortti (3 merkkiä)</button></div>
+ <button style="width:100%;margin-top:8px;background:none;text-decoration:underline" data-do="swap"${S.cur?'':' disabled'}>Biisi ei soi, vaihda ilmaiseksi</button>`}`;
+}
+function revealCard(){const c=S.cur;return`<div class="big" style="background:${decade(c.y)}"><b>${c.y}</b><strong>${esc(c.t)}</strong>${esc(c.a)}</div>
+ <div class="row" style="margin-top:10px;align-items:center"><button data-do="play" style="background:#fff">Soita / tauko</button><button data-do="yr" style="background:#fff">Korjaa vuosi</button></div>
+ <div id="yrbox" class="team" style="margin-top:8px" hidden><input id="yr" type="number" inputmode="numeric" value="${c.y}" aria-label="Oikea vuosi"><button data-do="yrok" style="width:auto;padding:0 16px">Tallenna</button></div>`}
+
+const acts={
+ start,resume(){cfg.play=S.play;if(S.phase==='place'||S.phase==='steal'){if(S.cur){const c=S.cur;unlock();prep(c).then(s=>{if(s){curSrc=s;started=false;if(cfg.play==='preview')audio.src=s;render()}else draw()}).catch(e=>{toast(e.message);draw()});render()}else draw()}else{if(S.cur)prep(S.cur).then(s=>curSrc=s).catch(()=>{});render()}},
+ home(){stop();save();home();scrollTo(0,0)},end(){S=null;save();home();scrollTo(0,0)},
+ play:toggle,reveal(){if(S.mode==='game'&&S.phase==='steal')S.teams[S.steal.team].tokens--;reveal()},next,retry(){S.err='';draw()},
+ swap(){draw()},skip(){S.teams[S.turn].tokens--;draw()},buy(){S.teams[S.turn].tokens-=3;S.bought=true;reveal()},
+ bonus(){S.bonus=!S.bonus;save();render()},unsteal(){S.phase='place';S.steal=null;render()},
+ yr(){document.getElementById('yrbox').hidden=false;document.getElementById('yr').focus()},
+ yrok(){const y=+document.getElementById('yr').value;if(y<1900||y>2100)return toast('Tarkista vuosi.');S.cur.y=y;const o=S.all.find(c=>key(c)===key(S.cur));if(o)Object.assign(o,{y,check:false});save();render()},
+ addteam(){cfg.teams.push('Joukkue '+(cfg.teams.length+1));saveCfg();home()},
+ login,logout(){tok=null;playlists=null;store.del('tok');home()},
+ async pls(){try{const o=[];let d,off=0;do{d=await api('/me/playlists?limit=50&offset='+off);o.push(...d.items.filter(Boolean));off+=50}while(d.next&&off<300);playlists=o;home()}catch(e){toast(e.message)}},
+ async devs(){try{await loadDevices();home();toast(devices.length?'Laitteet päivitetty.':'Laitteita ei löytynyt. Avaa Spotify ja soita hetki jotain.')}catch(e){toast(e.message)}}
+};
+app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||Date.now()-noClick<40)return;const d=b.dataset;
+ if(d.do)return acts[d.do]();
+ if(d.set){cfg[d.set]=d.v;saveCfg();home();if(d.v==='spotify'&&tok){if(d.set==='play')acts.devs();else if(!playlists)acts.pls()}return}
+ if(d.rm){cfg.teams.splice(+d.rm,1);saveCfg();return home()}
+ if(d.slot){if(S.phase==='steal')S.steal.slot=+d.slot;else S.slot=+d.slot;save();return render()}
+ if(d.steal){S.phase='steal';S.steal={team:+d.steal,slot:null};render();scrollTo(0,0)}
+});
+/* Raahaus: toimii sormella ja hiirellä */
+let drag=null,noClick=0;
+app.addEventListener('pointerdown',e=>{const h=e.target.closest('[data-drag],.slot.on');if(!h||h.disabled||e.button||drag)return;
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,on:false,over:null}});
+addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;drag.x=e.clientX;drag.y=e.clientY;
+ if(!drag.on&&Math.hypot(drag.x-drag.sx,drag.y-drag.sy)>6){drag.on=true;drag.g=document.createElement('div');drag.g.id='ghost';drag.g.textContent='?';document.body.append(drag.g);frame()}});
+function frame(){if(!drag?.on)return;const{x,y}=drag;drag.g.style.transform=`translate(${x}px,${y}px)`;
+ const bar=document.getElementById('player')?.getBoundingClientRect().bottom||0,cy=y-42;
+ if(y>innerHeight-90)scrollBy(0,Math.min(14,(y-innerHeight+90)/5));else if(y<bar+50&&drag.sy-y>30)scrollBy(0,-9);
+ else if(y<bar+20&&scrollY>0&&drag.y<drag.sy)scrollBy(0,-9);
+ let best=null,bd=70;if(cy>bar-30)for(const s of app.querySelectorAll('.slot:not(:disabled)')){const r=s.getBoundingClientRect(),d=Math.abs((r.top+r.bottom)/2-cy);if(d<bd){bd=d;best=s}}
+ if(best!==drag.over){drag.over?.classList.remove('over');best?.classList.add('over');drag.over=best;if(best)navigator.vibrate?.(8)}
+ requestAnimationFrame(frame)}
+function drop(e){if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;d.g?.remove();if(!d.on)return;noClick=Date.now();d.over?.classList.remove('over');
+ if(e.type==='pointerup'&&d.over){const i=+d.over.dataset.slot;if(S.phase==='steal')S.steal.slot=i;else S.slot=i;save();render()}}
+addEventListener('pointerup',drop);addEventListener('pointercancel',drop);
+app.addEventListener('input',e=>{const t=e.target;
+ if(t.dataset.team)cfg.teams[+t.dataset.team]=t.value;
+ else if(t.id==='cid')return store.set('cid',t.value.trim());
+ else if(t.id==='plsel'){cfg.pl=t.value;document.getElementById('pl').value=t.value}
+ else if(['own','pl','dev'].includes(t.id))cfg[t.id]=t.value;
+ else if(['from','to','target'].includes(t.id))cfg[t.id]=+t.value;else return;saveCfg()});
+
+/* ---------- Käynnistys ja paluu Spotifysta ---------- */
+(async()=>{home();const q=new URLSearchParams(location.search);
+ if(q.has('code')||q.has('error')){history.replaceState(null,'',location.pathname);const p=store.get('pkce',null);store.del('pkce');
+  if(q.has('error'))toast('Spotify-kirjautuminen peruttiin.');
+  else if(p&&p.st===q.get('state'))try{await token({grant_type:'authorization_code',code:q.get('code'),redirect_uri:REDIR,code_verifier:p.v});toast('Spotify yhdistetty.');home()}catch(e){toast(e.message)}
+  else toast('Kirjautuminen ei onnistunut. Yritä uudelleen.')}
+ if(tok){if(cfg.play==='spotify')await loadDevices().then(()=>S?.phase&&document.getElementById('disc')||home()).catch(e=>toast(e.message));if(cfg.src==='spotify')acts.pls()}
+})();
+}
+</script>
+</body>
+</html>
