@@ -606,6 +606,31 @@ const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').
 /* Vanhan Spotify-kirjautumisen tiedot pois selaimesta */
 for(const k of['tok','cid','pkce'])store.del(k);
 
+/* ---------- Biisin valmistelu: ääni ja vuosi ---------- */
+async function preview(c){
+ const q=c.a1||c.a,pick=(l,A,T,P)=>{const ok=l.filter(x=>x[P]&&sameArtist(x[A]?.name||x[A],q)&&same(x[T],c.t));
+  return(ok.find(x=>!/live|remix|karaoke|cover|sped|slowed/i.test(x[T]))||ok[0])?.[P]};
+ try{const d=await jsonp('https://itunes.apple.com/search?media=music&entity=song&country=fi&limit=15&term='+encodeURIComponent(q+' '+c.t));
+  const u=pick(d.results||[],'artistName','trackName','previewUrl');if(u)return u}catch{}
+ try{const d=await jsonp('https://api.deezer.com/search?output=jsonp&limit=15&q='+encodeURIComponent(q+' '+c.t));
+  return pick(d.data||[],'artist','title','preview')||null}catch{}
+ return null;
+}
+async function fixYear(c){
+ if(!c.check)return;
+ try{const q=`recording:"${c.t.replace(/["\\]/g,'')}" AND artist:"${(c.a1||c.a).replace(/["\\]/g,'')}"`;
+  const get=()=>wait(fetch('https://musicbrainz.org/ws/2/recording?fmt=json&limit=50&query='+encodeURIComponent(q)),6000);
+  let r=await get().catch(()=>null);if(!r?.ok){await new Promise(k=>setTimeout(k,1500));r=await get()}if(!r.ok)return;
+  const d=await r.json();
+  const ys=(d.recordings||[]).filter(x=>x.score>=80&&same(x.title,c.t)&&sameArtist(x['artist-credit']?.[0]?.name||'',c.a1||c.a)).map(x=>parseInt(x['first-release-date'])).filter(y=>y>1900);
+  if(ys.length){const m=Math.min(...ys);if(!c.y||m<c.y)c.y=m}
+  if(c.id){
+   if(c.y&&!c.d)try{const y=parseInt((await jsonp(`https://api.deezer.com/track/${+c.id}?output=jsonp`)).release_date);if(y>1900&&y<c.y)c.y=y}catch{}
+   if(!c.y||(c.d&&(c.y<c.d||c.y>c.d+9))){c.y=null;c.bad=true}
+  }
+  c.check=false;if(c.id)learned(c);
+ }catch{}
+}
 /* ---------- Uudet biisit: Deezerin julkiset hittilistat, mukaan vain usealla listalla olevat ---------- */
 const nk=c=>norm(c.a1||c.a)+'|'+(norm(clean(c.t))||c.t.toLowerCase());
 const DEC={1950:'50s hits',1960:'60s hits',1970:'70s hits',1980:'80s hits',1990:'90s hits',2000:'2000s hits',2010:'2010s hits',2020:'2020s hits'};
