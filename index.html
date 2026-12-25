@@ -459,9 +459,50 @@ async function fixYear(c){
   const d=await r.json();
   const ys=(d.recordings||[]).filter(x=>x.score>=80&&same(x.title,c.t)&&sameArtist(x['artist-credit']?.[0]?.name||'',c.a1||c.a)).map(x=>parseInt(x['first-release-date'])).filter(y=>y>1900);
   if(ys.length){const m=Math.min(...ys);if(!c.y||m<c.y)c.y=m}
-  c.check=false;
+  if(c.id){
+   if(c.y&&!c.d)try{const y=parseInt((await jsonp(`https://api.deezer.com/track/${+c.id}?output=jsonp`)).release_date);if(y>1900&&y<c.y)c.y=y}catch{}
+   if(!c.y||(c.d&&(c.y<c.d||c.y>c.d+9))){c.y=null;c.bad=true}
+  }
+  c.check=false;if(c.id)learned(c);
  }catch{}
 }
+/* ---------- Uudet biisit: Deezerin julkiset hittilistat, mukaan vain usealla listalla olevat ---------- */
+const nk=c=>norm(c.a1||c.a)+'|'+(norm(clean(c.t))||c.t.toLowerCase());
+const DEC={1950:'50s hits',1960:'60s hits',1970:'70s hits',1980:'80s hits',1990:'90s hits',2000:'2000s hits',2010:'2010s hits',2020:'2020s hits'};
+const FIQ=['suomi hitit','suomipop','suomirock','suomi iskelmä'];
+const JUNK=/karaoke|tribute|cover|remix|\blive\b|medley|instrumental|made famous|originally|sped up|slowed|megamix|\bmix\b/i;
+const inRange=c=>(cfg.group==='all'||c.g===cfg.group)&&(!c.y||(c.y>=cfg.from&&c.y<=cfg.to))&&(!c.d||(c.d+9>=cfg.from&&c.d<=cfg.to));
+let finding=false;
+async function lists(q,n){
+ const d=await jsonp('https://api.deezer.com/search/playlist?output=jsonp&limit=25&q='+encodeURIComponent(q));
+ const ps=shuffle((d.data||[]).filter(p=>p.nb_tracks>=25&&p.nb_tracks<=900)).slice(0,n),out=[];
+ for(const p of ps)try{out.push((await jsonp(`https://api.deezer.com/playlist/${+p.id}/tracks?output=jsonp&limit=200`)).data||[])}catch{}
+ return out;
+}
+function common(ls,x){const m=new Map();
+ for(const l of ls){const here=new Set();for(const t of l){if(!t?.title||!t.artist?.name||JUNK.test(t.title+' '+t.artist.name)||/various/i.test(t.artist.name))continue;
+  const c={a:t.artist.name,t:clean(t.title),y:null,check:true,id:+t.id,...x},k=nk(c);if(here.has(k))continue;here.add(k);const e=m.get(k);if(e){e.n++;e.r=Math.max(e.r,t.rank||0)}else m.set(k,{c,n:1,r:t.rank||0})}}
+ return[...m.values()].filter(e=>e.n>1).sort((a,b)=>b.n-a.n||b.r-a.r).map(e=>e.c)}
+async function findNew(){
+ if(finding)return;finding=true;
+ try{const jobs=[];
+  if(cfg.group!=='fi')shuffle(Object.keys(DEC).map(Number).filter(d=>d+9>=cfg.from&&d<=cfg.to)).slice(0,4).forEach(d=>jobs.push(async()=>common(await lists(DEC[d],6),{g:'int',d}).slice(0,70)));
+  if(cfg.group!=='int')jobs.push(async()=>{const l=[];for(const q of FIQ)l.push(...await lists(q,3));return common(l,{g:'fi'}).slice(0,200)});
+  for(const j of jobs){let got=[];try{got=await j()}catch{}
+   if(!got.length)continue;
+   const have=new Set([...BUILTIN,...store.get('new',[])].map(nk)),fresh=got.filter(c=>!have.has(nk(c)));
+   store.set('new',[...store.get('new',[]),...fresh].slice(-1500));
+   if(S?.more&&S.deck){const inS=new Set(S.all.map(nk)),add=fresh.filter(c=>inRange(c)&&!inS.has(nk(c))).map(c=>({...c}));S.all.push(...add);
+    for(const c of add)S.deck.splice(S.deck.length-1-Math.floor(Math.random()*Math.max(1,S.deck.length-(S.low||0)-1)),0,c);save()}
+  }}finally{finding=false}
+}
+/* Viimeksi soitetut menevät pakan pohjalle, vanhin ensin takaisin peliin. */
+function played(c){const k=nk(c);store.set('played',[...store.get('played',[]).filter(x=>x!==k),k].slice(-3000))}
+function order(all,sure){const p=new Map(store.get('played',[]).map((k,i)=>[k,i]));
+ const old=all.filter(c=>p.has(nk(c))).sort((a,b)=>p.get(nk(b))-p.get(nk(a))),neu=shuffle(all.filter(c=>!p.has(nk(c))));
+ const d=[...old,...neu],top=[];for(let i=d.length-1;i>=0&&top.length<sure;i--)if(d[i].y&&!d[i].check)top.push(...d.splice(i,1));
+ return{deck:[...d,...top.reverse()],low:old.length}}
+function learned(c){const l=store.get('new',[]),o=l.find(x=>nk(x)===nk(c));if(o){Object.assign(o,{y:c.y,check:c.check,bad:c.bad});store.set('new',l)}}
 const ready=new Map(),key=c=>c.a+'|'+c.t;
 function prep(c){const k=key(c);if(!ready.has(k))ready.set(k,(async()=>{
   const yr=fixYear(c);let src=null;
@@ -469,7 +510,7 @@ function prep(c){const k=key(c);if(!ready.has(k))ready.set(k,(async()=>{
    if(!src){const d=await api('/search?type=track&limit=10&q='+encodeURIComponent(`${c.a1||c.a} ${c.t}`));
     src=(d.tracks?.items||[]).find(x=>x&&same(x.name,c.t)&&x.artists.some(y=>sameArtist(y.name,c.a1||c.a)))?.uri}
   }else src=await preview(c);
-  await yr;return src&&c.y?src:null;
+  await yr;return src&&c.y&&(!c.id||inRange(c))?src:null;
  })().catch(e=>{ready.delete(k);throw e}));return ready.get(k)}
 
 /* ---------- Toisto ---------- */
@@ -501,12 +542,12 @@ async function toggle(){
 function stop(){if(cfg.play==='preview')audio.pause();else if(playing){api('/me/player/pause',{method:'PUT'}).catch(()=>{})}setPlaying(false)}
 
 /* ---------- Pelitila ---------- */
-const cfg={mode:'game',src:'builtin',play:'preview',group:'all',from:1950,to:2026,teams:['Joukkue 1','Joukkue 2'],target:10,name:'',own:'',pl:'',dev:'',...store.get('cfg',{})};
+const cfg={mode:'game',src:'builtin',play:'preview',group:'all',from:1950,to:2026,more:'yes',teams:['Joukkue 1','Joukkue 2'],target:10,name:'',own:'',pl:'',dev:'',...store.get('cfg',{})};
 const saveCfg=()=>store.set('cfg',cfg);
 let S=store.get('game',null),busy='';
 const save=()=>S?store.set('game',S):store.del('game');
 const teamCards=()=>new Set((S.teams||[]).flatMap(t=>t.cards.map(key)));
-const nextCard=()=>{if(!S.deck.length){const u=teamCards();S.deck=shuffle(S.all.filter(c=>!u.has(key(c))));S.round=(S.round||1)+1;if(S.deck.length)toast('Pakka loppui, sekoitin sen uudelleen.')}return S.deck.pop()};
+const nextCard=()=>{if(!S.deck.length){const u=teamCards();S.deck=shuffle(S.all.filter(c=>!c.bad&&!u.has(key(c))));S.round=(S.round||1)+1;if(S.deck.length)toast('Pakka loppui, sekoitin sen uudelleen.')}return S.deck.pop()};
 const fits=(cards,i,y)=>(!i||cards[i-1].y<=y)&&(i===cards.length||y<=cards[i].y);
 function insert(t,c){const i=t.cards.findIndex(x=>x.y>c.y);t.cards.splice(i<0?t.cards.length:i,0,{a:c.a,t:c.t,y:c.y})}
 
@@ -517,7 +558,7 @@ async function start(L){
  busy='Sekoitetaan pakkaa…';show();
  let all;
  try{
-  if(cfg.src==='builtin')all=BUILTIN.filter(c=>(cfg.group==='all'||c.g===cfg.group)&&c.y>=cfg.from&&c.y<=cfg.to).map(c=>({...c}));
+  if(cfg.src==='builtin')all=[...BUILTIN,...(cfg.more==='yes'?store.get('new',[]).filter(c=>!c.bad):[])].filter(inRange).map(c=>({...c}));
   else if(cfg.src==='own')all=cfg.own.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const p=l.split(/\s+[-–]\s+|;|\t/).map(x=>x.trim());let y=null;
     if(p.length>2&&/^\d{4}$/.test(p.at(-1)))y=+p.pop();return p.length>1?{a:p[0],t:p.slice(1).join(' - '),y,check:!y}:null}).filter(Boolean);
   else{const id=(cfg.pl.match(/playlist[/:]([A-Za-z0-9]+)/)||cfg.pl.match(/^([A-Za-z0-9]{22})$/)||[])[1];
@@ -526,11 +567,12 @@ async function start(L){
  all=[...new Map(all.map(c=>[key(c),c])).values()];
  const need=L?LT.length+5:cfg.mode==='game'?cfg.teams.length+5:1;
  if(all.length<need)return err(`Biisejä löytyi vain ${all.length}. Tarvitaan vähintään ${need}.`);
- ready.clear();
- S={mode:cfg.mode,...(L?{multi:true,code:L.code,players:L.players,nt:L.nt,miss:0}:{}),play:cfg.play,target:cfg.target,all,deck:shuffle(all),turn:0,phase:'place',n:0,
+ ready.clear();const od=order(all,need);
+ S={mode:cfg.mode,...(L?{multi:true,code:L.code,players:L.players,nt:L.nt,miss:0}:{}),play:cfg.play,target:cfg.target,all,...od,more:cfg.src==='builtin'&&cfg.more==='yes',turn:0,phase:'place',n:0,
   teams:LT||(cfg.mode==='game'?cfg.teams.map((n,i)=>({name:n.trim()||'Joukkue '+(i+1),tokens:2,cards:[]})):[])};
  if(L){S.mode='game';S.phase='load'}
- for(const t of S.teams){let c,k=0;do{c=nextCard();if(c)await fixYear(c)}while(c&&!c.y&&++k<20);if(!c?.y){S=L;return err('Biiseille ei löytynyt vuosia. Lisää vuodet listaan.')}insert(t,c)}
+ for(const t of S.teams){let c,k=0;do{c=nextCard();if(c)await fixYear(c)}while(c&&!c.y&&++k<20);if(!c?.y){S=L;return err('Biiseille ei löytynyt vuosia. Lisää vuodet listaan.')}insert(t,c);played(c)}
+ if(S.more)findNew();
  busy='';await draw();
 }
 let drawId=0;
@@ -541,11 +583,13 @@ async function draw(){
   const c=nextCard();if(!c)break;
   let src;try{src=await prep(c)}catch(e){if(me!==drawId)return;if(cfg.play==='spotify'){S.deck.push(c);S.err=e.message;render();return}}
   if(me!==drawId||!S)return;
-  if(src){S.cur=c;S.err='';S.n++;curSrc=src;if(cfg.play==='preview'){audio.src=src}save();render();
-   const nx=S.deck.at(-1);if(nx)setTimeout(()=>prep(nx).catch(()=>{}),1200);return}
+  if(src){S.cur=c;S.err='';S.n++;curSrc=src;played(c);if(cfg.play==='preview'){audio.src=src}save();render();setTimeout(()=>ahead(me),1200);return}
  }
  S.err='Soitettavia biisejä ei löytynyt. Tarkista nettiyhteys.';render();
 }
+/* Valmistele seuraava toimiva biisi jo edellisen soidessa, ohita ne joille ei löydy ääntä tai vuotta. */
+async function ahead(me){for(let i=0;i<10&&me===drawId&&S?.deck?.length;i++){const c=S.deck.at(-1);let ok;try{ok=await prep(c)}catch{return}
+  if(ok||me!==drawId)return;const j=S.deck.indexOf(c);if(j>=0)S.deck.splice(j,1);await new Promise(k=>setTimeout(k,1100))}}
 const isRight=()=>S.bought||fits(S.teams[S.turn].cards,S.slot,S.cur.y);
 const stealRight=()=>S.steal&&!isRight()&&fits(S.teams[S.turn].cards,S.steal.slot,S.cur.y);
 function reveal(){S.phase='reveal';save();render();scrollTo(0,0)}
@@ -585,7 +629,8 @@ function home(){
  ${game?`<section><h2>Joukkueet</h2>${cfg.teams.map((t,i)=>`<div class="team"><input data-team="${i}" value="${esc(t)}" maxlength="20" aria-label="Joukkueen ${i+1} nimi">${cfg.teams.length>1?`<button data-rm="${i}" aria-label="Poista joukkue ${i+1}">✕</button>`:''}</div>`).join('')}${cfg.teams.length<8?'<button data-do="addteam">Lisää joukkue</button>':''}</section>`:''}
  <section><h2>Mitä biisejä?</h2>${seg('src',[['builtin','Arvonta'],['spotify','Spotify-lista'],['own','Oma lista']])}
  ${cfg.src==='builtin'?`<label>Musiikki</label>${seg('group',[['all','Kaikki'],['fi','Suomi'],['int','Ulkomaat']])}
-  <label>Vuosikymmenet</label><div class="row"><select id="from" aria-label="Alkaen">${years.map(y=>opt(y,y+'-luvulta',cfg.from)).join('')}</select><select id="to" aria-label="Päättyen">${years.map(y=>opt(y===2020?2026:y+9,y+'-luvulle',cfg.to)).join('')}</select></div>`:''}
+  <label>Vuosikymmenet</label><div class="row"><select id="from" aria-label="Alkaen">${years.map(y=>opt(y,y+'-luvulta',cfg.from)).join('')}</select><select id="to" aria-label="Päättyen">${years.map(y=>opt(y===2020?2026:y+9,y+'-luvulle',cfg.to)).join('')}</select></div>
+  <label>Etsitäänkö netistä myös uusia biisejä?</label>${seg('more',[['yes','Kyllä'],['no','Ei']])}<p class="small" style="margin-top:8px">${cfg.more==='yes'?'Pakka kasvaa itsestään tunnetuilla hiteillä pelin aikana.':'Vain valmis, noin 285 biisin pakka.'}</p>`:''}
  ${cfg.src==='own'?`<label for="own">Yksi biisi riville: Artisti - Biisi - Vuosi</label><textarea id="own" placeholder="Dingo - Autiotalo - 1984">${esc(cfg.own)}</textarea><p class="small">Vuoden voi jättää pois, silloin se haetaan MusicBrainzista.</p>`:''}
  ${cfg.src==='spotify'&&tok?`${playlists?`<label for="plsel">Omat listat</label><select id="plsel"><option value="">Valitse…</option>${playlists.map(p=>opt('spotify:playlist:'+p.id,p.name,cfg.pl)).join('')}</select>`:'<p style="margin-top:10px"><button data-do="pls">Hae omat listani</button></p>'}
   <label for="pl">Tai liitä listan linkki</label><input id="pl" value="${esc(cfg.pl)}" placeholder="https://open.spotify.com/playlist/…">`:''}</section>
