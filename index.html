@@ -633,7 +633,7 @@ function revealCard(){const c=S.cur;return`<div class="big" style="background:${
 
 /* ---------- Moninpeli: isännän puhelin pitää pelin, muut lähettävät ääniä.
    Viestit kulkevat julkisen MQTT-välittäjän kautta salattuina huonekoodilla. ---------- */
-const BROKERS=window.HJ_BROKERS||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
+const BROKERS=window.HJ_BROKERS||['wss://mqtt.eclipseprojects.io:443/mqtt','wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
 const ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789',COLORS=[['Punaiset','#c2182b'],['Siniset','#1f3fd6'],['Vihreät','#0b6e3a'],['Violetit','#6a1fa8'],['Ruskeat','#7a3b12'],['Turkoosit','#006b75']];
 let M=null,V=null,joinCode='',lastHost=0,lastRev=0;
 const pid=store.get('pid',null)||b64(crypto.getRandomValues(new Uint8Array(9)));store.set('pid',pid);
@@ -737,7 +737,7 @@ async function openRoom(){
  if(!cfg.name.trim())return toast('Kirjoita ensin nimesi.');unlock();
  const sfx=()=>[...crypto.getRandomValues(new Uint8Array(4))].map(x=>ABC[x%ABC.length]).join('');
  busy='Avataan huonetta…';home();let ok=false,code;
- for(let i=0;i<BROKERS.length&&!ok;i++){code=ABC[i+BROKERS.length*Math.floor(Math.random()*9)]+sfx();try{await Net.open(code,true,m=>act(m.p,m));ok=true}catch{}}
+ for(let i=0;i<BROKERS.length&&!ok;i++){code=ABC[i+BROKERS.length*Math.floor(Math.random()*7)]+sfx();try{await Net.open(code,true,m=>act(m.p,m));ok=true}catch{}}
  busy='';if(!ok){home();return toast('Huoneen avaaminen ei onnistunut. Tarkista netti tai kokeile toista verkkoa.')}
  if(!window.qrcode)await lib('lib/qrcode.js').catch(()=>{});
  S={multi:true,phase:'lobby',code,nt:1,play:cfg.play,teams:[],players:{[pid]:{n:cfg.name.trim(),t:0,seen:Date.now()}}};
